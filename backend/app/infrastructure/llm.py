@@ -91,7 +91,7 @@ class LlmGateway:
                 }
                 timeout = httpx.Timeout(
                     self.config.llm_healthcheck_timeout_seconds,
-                    connect=min(3.0, self.config.llm_healthcheck_timeout_seconds),
+                    connect=min(self.config.llm_connect_timeout_seconds, self.config.llm_healthcheck_timeout_seconds),
                 )
                 async with httpx.AsyncClient(
                     base_url=self.config.llm_base_url.rstrip("/"),
@@ -175,7 +175,7 @@ class LlmGateway:
         }
         timeout = httpx.Timeout(
             self.config.llm_timeout_seconds,
-            connect=min(3.0, self.config.llm_timeout_seconds),
+            connect=min(self.config.llm_connect_timeout_seconds, self.config.llm_timeout_seconds),
         )
         async with httpx.AsyncClient(
             base_url=self.config.llm_base_url.rstrip("/"),

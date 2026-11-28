@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.deepseek.com"
     llm_model: str = "deepseek-chat"
     llm_timeout_seconds: float = Field(default=60.0, ge=5.0, le=180.0)
+    llm_connect_timeout_seconds: float = Field(default=3.0, ge=1.0, le=30.0)
     first_token_timeout_seconds: float = Field(default=18.0, ge=1.0, le=60.0)
     llm_healthcheck_timeout_seconds: float = Field(default=15.0, ge=1.0, le=15.0)
     llm_healthcheck_ttl_seconds: int = Field(default=300, ge=30, le=3600)
