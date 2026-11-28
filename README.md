@@ -1,32 +1,60 @@
 # InterviewLoop · 言阶
 
-InterviewLoop 提供文字、语音和视频模拟面试。AI 面试官根据岗位和回答进行多轮追问，训练结束后提供带原话证据的四维评分和提升计划。
+**面向求职者的 AI 模拟面试与复盘系统**，支持文字、实时语音和视频面试。AI 面试官结合岗位、简历和作答内容进行多轮追问。练完可以查看每项评分对应的原话，按计划改写和练习，再用相同条件复测。
 
-**想按步骤启动？双击打开 [`docs/启动指南.md`](docs/启动指南.md)。** 指南优先介绍在 PyCharm 和 Docker Desktop 中的操作；仅在功能不可用时才用备用命令。
+[本地启动](docs/启动指南.md) · [界面预览](#界面预览) · [项目架构](docs/architecture.md) · [部署指南](docs/部署指南.md) · [开发接手](docs/开发接手指南.md)
 
-**岗位/行业面试场景 → AI 角色多轮追问 → 四维评分 → 生成带编号的提升计划（复盘 → 改写 → 微课与练习 → 同条件复测）→ 再练一轮并对比分数**。话术优化是独立功能，可将自己的原话改写成三种风格并对比收藏。
+## 核心体验
 
-## 技术栈
+**选岗位与场景 → 多轮面试 → 查评分依据 → 复盘、改写与微课练习 → 同条件复测**
 
-- 后端：Python 3.10+、FastAPI、SQLAlchemy、LangGraph、SSE
-- 前端：Vue 3、TypeScript、Vite、Axios，桌面浏览器界面
-- 数据库：MySQL
-- 训练数据与进度：MySQL；限流：Redis
-- 大模型：DeepSeek、豆包或通义千问的 OpenAI 兼容 API
+| 功能 | 你可以做什么 |
+| --- | --- |
+| **岗位化面试** | 按岗位、面试阶段和追问强度选场景。文字、语音、视频共用准备流程，可补充岗位 JD 或上传文字版简历。 |
+| **自适应追问** | AI 面试官依据回答补问细节，训练页同步展示已覆盖的必问题，便于把握本场进度。 |
+| **有据可查的四维评分** | 从内容与逻辑、贴合问题、信息完整、表达干净四个维度复盘。报告把证据定位到具体轮次和用户原话，并标记样本有限、证据不足或需要重评的情况。 |
+| **音视频复盘** | 回看录制、转写和表达节奏。发现识别错误时可修正转写并发起重评，报告保留修订历史。 |
+| **从弱项到复测** | 按薄弱维度完成复盘、改写、微课与练习，再按相同场景、方式和强度复测。计划完成后可做独立新题，检查能否把方法用到不同情境。 |
+| **独立话术优化** | 把自己的原话改写成正式、亲和或简洁三种版本，查看差异并收藏常用表达。 |
 
-界面采用桌面布局，页面最低宽度 1200px，建议使用 Chrome 或 Edge，并保持浏览器窗口宽度在 1280px 以上。
+## 界面预览
 
-要体验完整的训练流程，请配置 MySQL、Redis 和可用的大模型 API Key。项目保留 SQLite、内存限流和本地教练模板用于测试或离线运行。文字页面使用完整回复接口，SSE 端点供流式客户端与压测使用；实时语音与视频使用 WebSocket。
+![言阶训练报告，展示综合表现、四维雷达图与逐轮原话证据](docs/screenshots/readme/interview-report.png)
 
-新工程师接手请先阅读 [开发接手指南](docs/开发接手指南.md)，其中包含核心链路、业务术语和测试入口。
+*训练报告预览，使用演示数据。*
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    Browser["桌面浏览器"] -->|"HTTP / WebSocket"| Web["Nginx · Vue 3"]
+    Web -->|"同源反向代理"| API["FastAPI"]
+    API --> Flow["LangGraph · 面试阶段与对话"]
+    API --> DB[("MySQL · 训练、报告与计划")]
+    API --> Redis[("Redis · 限流")]
+    API -->|"对话、评分与计划"| LLM["OpenAI 兼容模型 API"]
+    API -->|"实时语音"| Voice["豆包 Duplex / Pipecat"]
+    Browser -->|"视频数字人"| Simli["Simli · WebRTC"]
+```
+
+| 层级 | 技术与职责 |
+| --- | --- |
+| 前端 | Vue 3、TypeScript、Vite、Axios。主要面向桌面 Chrome 或 Edge，建议窗口宽度至少 1280px。 |
+| 应用与模型 | Python、FastAPI、LangGraph、SQLAlchemy、Alembic。通过 OpenAI 兼容 API 接入 DeepSeek、豆包或通义千问。 |
+| 通信 | 文字页面使用完整回复 API，后端另提供 SSE 流式端点。实时语音和视频房间通过 WebSocket 连接语音引擎。 |
+| 存储与交付 | MySQL 保存训练、报告和计划，Redis 承担限流。Docker Compose 编排服务，Nginx 托管前端并转发 API。 |
+
+开发环境可用 SQLite、内存限流和本地教练模板体验基础流程。正式模型评分需要可用的模型 API Key，实时音视频的服务配置见 [技术说明](docs/技术说明.md)。
+
+项目使用 pytest、Playwright 和 GitHub Actions 验证后端、浏览器流程及部署配置。浏览器回归接入本地测试模型，可在无外部模型密钥的环境中验证评分和改写流程。详细的指标口径与测试条件见 [功能验收](docs/本地运行与功能验收.md) 和 [性能压测报告](docs/性能压测报告.md)。
 
 ## 一、准备环境
 
 需要安装：
 
-- Python 3.10 或更高版本；
-- Node.js；
-- Docker Desktop；
+- Python 3.11（与后端 CI 一致）
+- Node.js 22（与前端 CI、构建镜像一致）
+- Docker Desktop（含 Docker Compose）
 
 复制环境变量模板：
 
@@ -61,7 +89,7 @@ docker compose --project-name career-coach ps
 
 第一次下载镜像会比较慢；MySQL 和 Redis 显示 healthy 后再启动后端。
 
-本机 Docker MySQL 映射到 `3308`、Redis 映射到 `6380`；`3307` 已被另一个项目占用。
+默认将 MySQL 映射到本机端口 `3308`，Redis 映射到本机端口 `6380`。
 
 ## 三、启动后端
 
@@ -102,7 +130,7 @@ py -3.11 -m venv .venv
 ```powershell
 # 从项目根目录进入前端目录
 Set-Location .\frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -194,8 +222,9 @@ $env:LOAD_TEST_PASSWORD='Student123!'
 ```bash
 cp .env.production.example .env      # 填域名、密码、模型 Key
 docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --wait mysql redis
 docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head
+docker compose -f docker-compose.prod.yml up -d --wait
 python3 scripts/smoke_test.py --base https://your-domain.com
 ```
 
