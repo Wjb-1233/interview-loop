@@ -21,6 +21,10 @@ const props = defineProps<{
   assistanceAllowed?: boolean
   startedAt?: string
 }>()
+// 文本/语音两种模式共用的对话面板：
+//  - 渲染整场消息（AI 提问 + 我的回答 + 每轮的表达提醒标签）；
+//  - 文本模式带输入框、提示卡、逐轮改写建议；语音模式内嵌 VoiceComposer；
+//  - 「结束面试」只 emit('report')，真正的评分请求由父页（训练页）发起。
 const emit = defineEmits<{ send: [content: string]; report: [] }>()
 const input = shallowRef('')
 // T-01：整场计时与本题作答计时
@@ -28,6 +32,7 @@ const elapsedSeconds = shallowRef(0)
 const answerSeconds = shallowRef(0)
 let clock: ReturnType<typeof setInterval> | null = null
 let answerTick: ReturnType<typeof setInterval> | null = null
+// 逐轮改写建议按 roundNo 缓存，点过一次就不再请求；null 表示当前没有请求在途。
 const rewrites = shallowRef<Record<number, MessageRewrite>>({})
 const rewriting = shallowRef<number | null>(null)
 interface Hint { question: string; dimension: string | null; structure: string[]; keywords: string[]; tips: string[] }
@@ -35,6 +40,9 @@ const hint = shallowRef<Hint | null>(null)
 const hintOpen = shallowRef(false)
 const hintLoading = shallowRef(false)
 
+// 提示卡开关：已生成过就只切显隐（hint 有缓存），否则 POST /training-sessions/{id}/hint 让后端按当前问题
+// 生成「回答结构 + 关键词 + 小技巧」。失败静默——提示卡是辅助，不能阻断对话。
+// hintOpen 先判再取，保证连点不会发两次请求。
 async function toggleHint(): Promise<void> {
   if (hintOpen.value) { hintOpen.value = false; return }
   if (hint.value) { hintOpen.value = true; return }
@@ -50,6 +58,10 @@ async function toggleHint(): Promise<void> {
   }
 }
 
+// 「这句怎么改？」：POST /training-sessions/{id}/messages/{roundNo}/rewrite
+// -> MessageRewrite { original, rewrite, reason, flags, degraded }，按轮次缓存后内联展示在气泡下方。
+// rewriting 是全局单请求闸门：同一时刻只允许一条在改写，避免多轮同时打大模型。
+// degraded=true 说明是规则改写而非模型改写，页面按原文案展示，不再额外标注。
 async function loadRewrite(roundNo: number): Promise<void> {
   if (rewriting.value !== null) return
   rewriting.value = roundNo
@@ -65,14 +77,20 @@ async function loadRewrite(roundNo: number): Promise<void> {
   }
 }
 const draftWarnings = computed(() => findExpressionWarnings(input.value))
+// latestReply 给语音模式下 VoiceComposer 的「当前提问 / 重播」用：取最后一条 AI 消息。
 const timeline = useTemplateRef<HTMLDivElement>('timeline')
 const composerInput = useTemplateRef<HTMLTextAreaElement>('composerInput')
 const latestReply = computed(() => [...props.messages].reverse().find((message) => message.speaker === 'AI') ?? null)
 
+// 新消息/流式增长的自动滚底。用「每条消息的内容长度拼成的字符串」当依赖而不是数组本身：
+// 父组件每轮都会整体替换 messages 数组（引用必变），盯引用会在一模一样的数据上白滚一次；
+// 而长度串只有在真的新增文字时才变。nextTick 是等 DOM 更新完再量 scrollHeight。
 watch(
   () => props.messages.map((message) => message.content.length).join(','),
   async () => { await nextTick(); timeline.value?.scrollTo({ top: timeline.value.scrollHeight, behavior: 'smooth' }) },
 )
+// textarea 自增高：先把高度重置成 auto 再读到真实 scrollHeight（否则只会越撑越高），
+// 上限 240px，超过就出现内部滚动条。
 watch(input, async () => {
   await nextTick()
   if (!composerInput.value) return
@@ -80,6 +98,8 @@ watch(input, async () => {
   composerInput.value.style.height = `${Math.min(composerInput.value.scrollHeight, 240)}px`
 })
 
+// 草稿按「会话 + 轮次」存 localStorage：刷新或误关页面回来，本轮已写的内容还在。
+// 前缀 yanjie:draft:{sessionId}: 也被 useInterviewExit 用来在会话作废时整批清理。
 const draftKey = computed(() => `yanjie:draft:${props.sessionId}:${props.currentRound}`)
 const remainingRounds = computed(() => Math.max(0, props.maxRounds - props.currentRound))
 const elapsedLabel = computed(() => formatClock(elapsedSeconds.value))
@@ -104,6 +124,8 @@ function clearDraft(): void {
   try { localStorage.removeItem(draftKey.value) } catch { /* 忽略 */ }
 }
 
+// 整场计时基于后端的 startedAt（不是进页面时刻），这样刷新页面后显示的是真实已用时。
+// 每秒 tick 一次只更新显示用的秒数，不做任何请求。
 function startClock(): void {
   const started = props.startedAt ? new Date(props.startedAt).getTime() : Date.now()
   const tick = () => {
@@ -114,6 +136,7 @@ function startClock(): void {
   clock = setInterval(tick, 1000)
 }
 
+// 本题计时：每次开新题都从 0 重新计，所以 startAnswerClock 里先清零并清掉旧 interval，防止叠加成双倍速。
 function startAnswerClock(): void {
   answerSeconds.value = 0
   if (answerTick) clearInterval(answerTick)
@@ -128,6 +151,7 @@ onMounted(() => {
   restoreDraft()
   startClock()
 })
+// 卸载必须清两个定时器，否则组件销毁后 interval 还在跑（内存泄漏 + 后台白耗电）。
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock)
   stopAnswerClock()
@@ -143,10 +167,16 @@ watch(input, (value) => {
   }
 })
 // 对方问完 → 开始计时；发送后停表
+// 只看 sending 从 true 变 false 这一个边沿：那是「AI 回复已到、轮到用户」的时刻；
+// 首次进入（wasSending 为 undefined）不触发，避免 AI 开场白还没出就开始计时。
+// 已结束（finished）不计时，否则报告页停留时长会被算成作答时间；停表见 submit。
 watch(() => props.sending, (sendingNow, wasSending) => {
   if (wasSending && !sendingNow && !props.finished) startAnswerClock()
 })
 
+// 提交本轮回答：先停表、删草稿、清输入框，再 emit 给父页发
+// POST /training-sessions/{id}/messages/complete。顺序不能反——父页可能立刻失败重试，
+// 草稿留着会让用户以为没提交而重复发一遍。
 function submit() {
   const content = input.value.trim()
   if (!content || props.sending || props.finished) return
@@ -158,6 +188,7 @@ function submit() {
 </script>
 
 <template>
+  <!-- 对话面板主体：头部轮次/计时 -> 消息时间线（含表达提醒与逐轮改写）-> 语音或文本输入区 -> 结束面试 -->
   <section class="dialogue panel" :class="{ 'voice-mode': inputMode === 'voice' }">
     <header class="dialogue-header">
       <div>
@@ -165,6 +196,7 @@ function submit() {
         <h2>已完成 {{ currentRound }} <span>/ {{ maxRounds }} 轮</span></h2>
       </div>
       <div class="header-side">
+        <!-- 双计时：整场（基于 startedAt）与本题（答满 180 秒变强调色，提示超时） -->
         <div class="timer-row" aria-label="训练计时">
           <span class="timer"><b>{{ elapsedLabel }}</b> 整场</span>
           <span class="timer" :class="{ overtime: answerSeconds >= 180 }"><b>{{ answerLabel }}</b> 本题</span>
@@ -174,11 +206,13 @@ function submit() {
     </header>
 
     <div ref="timeline" class="timeline" aria-live="polite">
+      <!-- 只有最后一条 AI 消息在发送中时显示打字光标（streaming）：表达「对方正在回应」 -->
       <article v-for="(message, index) in messages" :key="message.id" class="message" :class="[message.speaker.toLowerCase(), { flagged: message.flagged, streaming: sending && index === messages.length - 1 && message.speaker === 'AI' }]">
         <span class="speaker">{{ message.speaker === 'AI' ? '情景角色' : '我的回答' }}</span>
         <div class="message-bubble"><MarkdownText v-if="message.content" :text="message.content" /><span v-else>正在组织回应…</span><span v-if="sending && index === messages.length - 1 && message.speaker === 'AI'" class="typing-cursor" aria-hidden="true" /></div>
         <div v-if="message.flags.length" class="message-flags">
           <span v-for="flag in message.flags" :key="flag">{{ flag }}</span>
+          <!-- 「这句怎么改？」只在允许辅助（assistanceAllowed）的场次、且该轮还没取过改写建议时出现 -->
           <button
             v-if="assistanceAllowed !== false && message.speaker === 'USER' && !rewrites[message.roundNo]"
             class="rewrite-trigger"
@@ -195,15 +229,18 @@ function submit() {
       </article>
     </div>
 
+    <!-- 上一轮命中的表达提醒：只做结构建议，不进评分 -->
     <div v-if="flags.length" class="live-warning">
       检测到 {{ flags.join('、') }}，下一轮可尝试“事实—影响—请求”的表达结构。
     </div>
 
+    <!-- 语音模式：输入交给 VoiceComposer 的语音识别，这里只把 emit('send') 原样上抛 -->
     <VoiceComposer v-if="inputMode === 'voice'" :latest-reply="latestReply" :sending="sending" :finished="finished" @send="emit('send', $event)" />
     <div v-if="inputMode === 'voice' && !finished" class="voice-finish">
       <span>结束面试会按已提交的回答生成总结；直接退出不保留记录。</span>
       <button class="button secondary" type="button" :disabled="sending || currentRound < 1" @click="emit('report')">结束面试</button>
     </div>
+    <!-- 提示卡：回答结构 / 关键词 / 小技巧，由 toggleHint 调后端生成后才出现 -->
     <section v-if="inputMode === 'text' && hintOpen && hint" class="hint-card" aria-live="polite">
       <div class="hint-head">
         <strong>提示卡</strong>
@@ -216,6 +253,7 @@ function submit() {
       <ul class="hint-tips"><li v-for="tip in hint.tips" :key="tip">{{ tip }}</li></ul>
     </section>
 
+    <!-- 文本输入区：Ctrl+Enter 也可发送；草稿命中表达风险时 textarea 变红框并内联提示 -->
     <form v-if="!finished && inputMode === 'text'" class="composer" @submit.prevent="submit">
       <textarea ref="composerInput" v-model="input" class="field" :class="{ 'at-risk': draftWarnings.length }" rows="3" maxlength="2000" aria-label="输入面试回答" placeholder="像真实面试一样回答。清楚说出经历、行动和结果…" @keydown.ctrl.enter.prevent="submit" />
       <ExpressionPreview v-if="draftWarnings.length" :text="input" :warnings="draftWarnings" />
@@ -225,6 +263,7 @@ function submit() {
           <button v-if="assistanceAllowed !== false" class="button secondary hint-button" type="button" :disabled="sending" @click="toggleHint">
             {{ hintLoading ? '生成提示…' : hintOpen ? '收起提示' : '提示卡' }}
           </button>
+          <!-- 结束面试：至少要有一轮真实回答（currentRound>=1）才能按作答生成总结 -->
           <button
             class="button secondary"
             type="button"
@@ -236,6 +275,7 @@ function submit() {
         </div>
       </div>
     </form>
+    <!-- 已结束态：把「生成报告」作为唯一主操作，避免用户以为还要继续答 -->
     <div v-if="finished" class="finished-block">
       <strong>本场训练已完成</strong>
       <span>现在可以查看四维评分与逐轮改写建议。</span>

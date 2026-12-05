@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 logger = logging.getLogger("app.errors")
 
 
+# 业务异常统一形状：HTTP 状态 + 机器可读 code + 中文 detail，路由只抛不拼响应
 @dataclass
 class AppError(Exception):
     status_code: int
@@ -17,6 +18,7 @@ class AppError(Exception):
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+    # RFC7807 风格错误体；requestId 便于与访问日志对照排查
     return JSONResponse(
         status_code=exc.status_code,
         headers=exc.headers,
@@ -32,6 +34,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # loc[0] 是 body/query 这类来源前缀，去掉后拼成字段路径给前端定位
     errors = [
         {"field": ".".join(str(part) for part in item["loc"][1:]), "message": item["msg"]}
         for item in exc.errors()
@@ -51,11 +54,14 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 
 def not_found(resource: str) -> AppError:
+    # 统一的 404 构造器：保证 code 与文案风格一致
     return AppError(404, "NOT_FOUND", f"{resource}不存在")
 
 
 async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    # 兜底 500：完整异常只进日志，响应体不透任何内部细节
     request_id = getattr(request.state, "request_id", None)
+    # 带 request_id / method / path 记堆栈，日志里能完整还原现场
     logger.exception(
         "request.unexpected_error",
         exc_info=(type(exc), exc, exc.__traceback__),

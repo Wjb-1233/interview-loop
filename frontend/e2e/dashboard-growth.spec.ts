@@ -50,6 +50,9 @@ test('自动匹配、全局概览和均分正常，不展示已移除的卡片',
   const selected = page.waitForRequest((request) => request.url().includes('anchor_session_id=latest-VOICE'))
   await page.getByRole('combobox', { name: '参考训练', exact: true }).selectOption('latest-VOICE')
   await selected
+  const depthRequest = page.waitForRequest((request) => request.url().includes('depth=PRESSURE'))
+  await page.getByRole('combobox', { name: '比较追问强度', exact: true }).selectOption('PRESSURE')
+  await depthRequest
   expect(extraRequests).toEqual([])
   expect(errors).toEqual([])
 })

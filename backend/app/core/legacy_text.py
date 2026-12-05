@@ -21,16 +21,20 @@ LEGACY_LABELS = {
 
 def modernize(value):
     """递归替换字符串里的旧维度名称。"""
+    # 字符串：逐个把命中的旧名称替换成新名称
     if isinstance(value, str):
         for old, new in LEGACY_LABELS.items():
             if old in value:
                 value = value.replace(old, new)
         return value
+    # 列表：逐个元素递归处理
     if isinstance(value, list):
         return [modernize(item) for item in value]
+    # 字典：键名也按映射表改写，值递归处理
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
+            # 未登记为旧名称的键保持原样
             new_key = LEGACY_LABELS.get(key, key)
             result[new_key] = modernize(item)
         return result

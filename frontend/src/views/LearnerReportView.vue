@@ -7,6 +7,7 @@ import MiniLineChart from '@/components/admin/MiniLineChart.vue'
 import { api, errorMessage } from '@/lib/api'
 import type { AdminLearnerRow, ApiEnvelope } from '@/lib/types'
 
+// GET /admin/learners/:id/report 的返回结构：学员信息 + 计数 + 四维均分 + 逐轮趋势
 interface LearnerReport {
   learner: { id: string; name: string; email: string; active: boolean; bio?: string; avatar?: string | null; createdAt?: string | null }
   trainingCount: number
@@ -18,8 +19,10 @@ interface LearnerReport {
   trends: Array<{ date: string; score: number; dimensions: Record<string, number> }>
 }
 
+// 后端固定的四个能力维度键，顺序即页面展示顺序
 const DIMENSION_KEYS = ['logic', 'relevance', 'correctness', 'concision'] as const
 
+// 维度键 → 中文名，模板与图表共用同一份映射
 const LABELS: Record<string, string> = {
   logic: '内容与逻辑',
   correctness: '信息完整',
@@ -27,6 +30,7 @@ const LABELS: Record<string, string> = {
   concision: '表达干净',
 }
 
+// 每个维度的改进建议，按“本轮最弱维度”取一条展示
 const SUGGESTIONS: Record<string, string> = {
   logic: '先给结论，再补两条依据，说清因果与取舍。',
   correctness: '把关键事实说全：参与者、时间、数字、结果。',
@@ -36,18 +40,22 @@ const SUGGESTIONS: Record<string, string> = {
 
 const route = useRoute()
 const report = shallowRef<LearnerReport | null>(null)
+// 概览卡要用的补充字段（已完成场次、最近训练时间）只存在于学员列表接口，取不到时为 null
 const row = shallowRef<AdminLearnerRow | null>(null)
 const loading = shallowRef(true)
 const error = shallowRef('')
 const exporting = shallowRef(false)
 
+// 是否有评分数据，决定图表走数据分支还是空态分支
 const hasScores = computed(() => (report.value?.evaluationCount ?? 0) > 0)
+// 先滤掉后端没返回的维度，再按 DIMENSION_KEYS 顺序映射成图表项
 const dimensionItems = computed(() =>
   DIMENSION_KEYS.filter((key) => key in (report.value?.dimensions ?? {})).map((key) => ({
     label: LABELS[key],
     value: report.value!.dimensions[key],
   })),
 )
+// 趋势图只取最近 14 次评分；日期裁掉年份前缀，缩短坐标标签
 const trendPoints = computed(() =>
   (report.value?.trends ?? []).slice(-14).map((point) => ({ label: point.date.slice(5), value: point.score })),
 )
@@ -55,6 +63,7 @@ const trendPoints = computed(() =>
 const rounds = computed(() => {
   const trends = report.value?.trends ?? []
   return [...trends].reverse().map((point, index) => {
+    // 该轮得分最低的维度即短板，决定给哪条建议；同分时按 DIMENSION_KEYS 顺序取第一个
     const weakest = DIMENSION_KEYS.filter((key) => key in point.dimensions).sort(
       (left, right) => point.dimensions[left] - point.dimensions[right],
     )[0]
@@ -73,6 +82,7 @@ const rounds = computed(() => {
   })
 })
 
+// 时间格式化：空值与非法日期统一显示破折号，避免界面出现 Invalid Date
 function shortTime(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
@@ -80,19 +90,24 @@ function shortTime(value: string | null | undefined): string {
   return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+// 按路由参数载入学员报告；学员 id 变化由末尾的 watch 再次触发本函数
 async function load() {
   const id = String(route.params.id ?? '')
+  // 没有学员 id 就不发请求，保持空态
   if (!id) return
   loading.value = true
   error.value = ''
   try {
     const [reportResult, listResult] = await Promise.all([
+      // 报告主体接口：训练次数、四维均分、最弱维度、逐轮趋势
       api.get<ApiEnvelope<LearnerReport>>(`/admin/learners/${id}/report`),
       // 概览卡要用训练场次/已完成/最近训练时间，这些字段只在概览列表里；缺失时降级用报告里的数字
       api.get<ApiEnvelope<AdminLearnerRow[]>>('/admin/learners').catch(() => null),
     ])
     report.value = reportResult.data.data
+    // 列表接口失败时 listResult 为 null，row 留空，模板会退回报告自带的数字
     row.value = listResult?.data.data.find((item) => item.userId === id) ?? null
+  // 报告请求失败要清空数据，否则会继续展示上一位学员的残留内容
   } catch (reason) {
     report.value = null
     row.value = null
@@ -102,22 +117,29 @@ async function load() {
   }
 }
 
+// 导出 CSV：拿到 Blob 后用临时 a 标签触发下载，再立即释放 objectURL
 async function exportReport() {
   const current = report.value
+  // 无数据或正在导出时直接返回，挡住重复点击造成的多次下载
   if (!current || exporting.value) return
   exporting.value = true
   try {
+    // GET /admin/learners/:id/report/export，必须 responseType=blob 才能拿到文件流而不是 JSON
     const response = await api.get<Blob>(`/admin/learners/${current.learner.id}/report/export`, { responseType: 'blob' })
+    // Blob 转临时地址，文件名用学员名拼固定后缀
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')
     link.href = url
     link.download = `${current.learner.name}-能力报告.csv`
     link.click()
+    // 立即释放临时地址，避免 Blob 常驻内存
     URL.revokeObjectURL(url)
+  // 失败只提示不中断页面；finally 保证按钮一定解锁
   } catch (reason) { error.value = errorMessage(reason) }
   finally { exporting.value = false }
 }
 
+// 切换学员（路由 id 变化）就重载；immediate 让首次进入也走同一条加载路径
 watch(() => route.params.id, load, { immediate: true })
 </script>
 
@@ -135,13 +157,16 @@ watch(() => route.params.id, load, { immediate: true })
           <template v-else>查看这位学员的训练次数、四维能力与逐轮评分。</template>
         </p>
       </div>
+      <!-- 导出入口：报告未就绪或正在导出时禁用 -->
       <button class="button" type="button" :disabled="!report || exporting" @click="exportReport">
         {{ exporting ? '导出中…' : '导出报告' }}
       </button>
     </header>
 
+    <!-- 加载或导出失败时的全局错误横幅 -->
     <div v-if="error" class="error-banner">{{ error }}</div>
 
+    <!-- 骨架屏：加载期间占位，减少内容跳变 -->
     <div v-if="loading" class="panel loading" aria-label="正在加载学员报告">
       <div class="skeleton loading-line" />
       <div class="skeleton loading-line short" />
@@ -149,6 +174,7 @@ watch(() => route.params.id, load, { immediate: true })
     </div>
 
     <template v-else-if="report">
+      <!-- 四张概览卡：训练场次优先用列表接口的数字，缺失时回退报告或破折号 -->
       <section class="overview">
         <div class="panel card">
           <strong>{{ row ? row.sessions : report.trainingCount }}</strong>
@@ -169,6 +195,7 @@ watch(() => route.params.id, load, { immediate: true })
       </section>
 
       <section class="panel block">
+        <!-- 四维均分横向条形图，满分为 5 分 -->
         <header class="block-head">
           <h2>四维能力平均分</h2>
           <span v-if="hasScores">满分 5 分 · 主要提升点：{{ report.weakestDimension ? (LABELS[report.weakestDimension] ?? report.weakestDimension) : '—' }}</span>
@@ -178,6 +205,7 @@ watch(() => route.params.id, load, { immediate: true })
       </section>
 
       <section class="panel block">
+        <!-- 近期评分折线，最多 14 个点 -->
         <header class="block-head">
           <h2>近期评分趋势</h2>
           <span v-if="hasScores">最近 {{ trendPoints.length }} 次评分</span>
@@ -187,6 +215,7 @@ watch(() => route.params.id, load, { immediate: true })
       </section>
 
       <section class="panel block">
+        <!-- 逐轮批注：最新一轮在最上，每轮点名最低维度并给出建议 -->
         <header class="block-head">
           <h2>逐轮批注与建议</h2>
           <span v-if="rounds.length">共 {{ rounds.length }} 轮，最新在前</span>
@@ -206,6 +235,7 @@ watch(() => route.params.id, load, { immediate: true })
                 <dd>{{ dimension.value }}</dd>
               </div>
             </dl>
+            <!-- 只有算出短板维度时才显示建议行 -->
             <p v-if="item.advice" class="round-advice">建议 · 本轮短板 {{ item.weakestLabel }}：{{ item.advice }}</p>
           </article>
         </div>

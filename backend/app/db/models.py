@@ -15,13 +15,16 @@ UTC_DATETIME = DateTime(timezone=True).with_variant(MySQLDateTime(fsp=6), "mysql
 
 
 def uid() -> str:
+    # 主键统一用 uuid4 字符串：客户端可预先生成，跨库迁移不依赖自增序列
     return str(uuid4())
 
 
 def now() -> datetime:
+    # 统一存 UTC：多时区部署下时间比较才不会错位
     return datetime.now(timezone.utc)
 
 
+# 创建/更新时间由 ORM 维护，onupdate 在每次 UPDATE 时自动刷新
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, onupdate=now, nullable=False)
@@ -41,12 +44,14 @@ class User(TimestampMixin, Base):
     avatar: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+# 刷新令牌只存哈希：即使库泄露也拿不到可用令牌
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(UTC_DATETIME)
+    # 撤销用标记而不是删除，保留令牌轮换的审计痕迹
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now)
 
@@ -75,6 +80,7 @@ class Scene(TimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(16), default='builtin')
     usage_count: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    # 分类 + 启用状态是列表页固定的过滤组合，走复合索引
     __table_args__ = (Index("idx_scenes_category_active", "category", "active"),)
 
 
@@ -93,6 +99,7 @@ class Script(Base):
     style: Mapped[str] = mapped_column(String(20))
     original: Mapped[str | None] = mapped_column(Text, nullable=True)
     dimension: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # 记录改写来源的会话与轮次，便于从稿件回跳到原对话
     source_session_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     source_round: Mapped[int | None] = mapped_column(Integer, nullable=True)
     content: Mapped[str] = mapped_column(Text)
@@ -101,6 +108,7 @@ class Script(Base):
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, index=True)
 
 
+# 管理员工单式找回密码：SMTP 未配置时的回退路径
 class PasswordResetRequest(TimestampMixin, Base):
     __tablename__ = "password_reset_requests"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -117,11 +125,14 @@ class SkillState(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     dimension: Mapped[str] = mapped_column(String(32), index=True)
+    # Elo 初始 1000，按维度独立演进
     rating: Mapped[float] = mapped_column(Float, default=1000.0)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+    # 一个学员一个维度只有一行：更新走 upsert，避免并发插入重复行
     __table_args__ = (UniqueConstraint("user_id", "dimension", name="uq_skill_user_dimension"),)
 
 
+# 错题复习状态：streak 记连续答对次数，due_at 决定何时到期重练
 class MistakeState(TimestampMixin, Base):
     __tablename__ = "mistake_states"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -131,6 +142,7 @@ class MistakeState(TimestampMixin, Base):
     dimension: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default="PENDING")
     streak: Mapped[int] = mapped_column(Integer, default=0)
+    # 到期时间用于生成复习队列，空值表示暂不安排
     due_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True, index=True)
     __table_args__ = (
         UniqueConstraint("user_id", "session_id", "round_no", "dimension"),
@@ -152,10 +164,12 @@ class AnalysisTask(TimestampMixin, Base):
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
+# 训练会话主表：status 走 ACTIVE→FINISHED 状态机，stage 记录当前环节
 class TrainingSession(Base):
     __tablename__ = "training_sessions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # RESTRICT：被会话引用的场景不允许删除，避免历史记录失去归属
     scene_id: Mapped[str] = mapped_column(ForeignKey("scenes.id", ondelete="RESTRICT"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE", index=True)
     stage: Mapped[str] = mapped_column(String(20), default="OPENING")
@@ -176,6 +190,7 @@ class TrainingSession(Base):
     recording_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     jd_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     job_match: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # 开场时固化的题目计划快照：之后换题库也不影响进行中的会话
     question_plan: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     assessment_context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 从计划任务发起的训练：记录来源，便于结束时自动完成任务并校验轮次
@@ -183,6 +198,7 @@ class TrainingSession(Base):
     task_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
+# 简历解析结果按会话存一份，评分时可回溯当时的原始上下文
 class ResumeContext(Base):
     __tablename__ = "resume_contexts"
     session_id: Mapped[str] = mapped_column(
@@ -190,10 +206,12 @@ class ResumeContext(Base):
     )
     filename: Mapped[str] = mapped_column(String(180), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # 开场白降级标记：模型不可用时用模板开场，报告里要说明
     opening_degraded: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, nullable=False)
 
 
+# 对话消息：round_no + speaker 组成一轮问答，是评分与转写的共同数据源
 class Message(Base):
     __tablename__ = "messages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -201,16 +219,20 @@ class Message(Base):
     round_no: Mapped[int] = mapped_column(Integer)
     speaker: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
+    # kind 区分对白与系统提示等类型，前端按它过滤要展示的内容
     kind: Mapped[str] = mapped_column(String(12), default="DIALOGUE", server_default="DIALOGUE", nullable=False)
     flagged: Mapped[bool] = mapped_column(Boolean, default=False)
     flags: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now)
+    # 按会话 + 轮次取消息是最热查询，索引顺序与排序一致
     __table_args__ = (Index("idx_messages_session_round", "session_id", "round_no", "created_at"),)
 
 
+# 一次训练的评分快照：五维分 + 总分 + 建议，落库后作为报告的唯一来源
 class Evaluation(Base):
     __tablename__ = "evaluations"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    # 一个会话只能有一份评分；重新评走修订历史，不新增行
     session_id: Mapped[str] = mapped_column(ForeignKey("training_sessions.id", ondelete="CASCADE"), unique=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     logic_score: Mapped[int] = mapped_column(Integer)
@@ -226,15 +248,18 @@ class Evaluation(Base):
     reference_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     upgrades: Mapped[list | None] = mapped_column(JSON, nullable=True)
     stability: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # 低置信度评分进人工复核队列
     review_required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     assessment: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     revision_history: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     risk_flags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # 模型降级时置位：报告上要提示结果可靠性，前端据此展示降级说明
     degraded: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, index=True)
 
 
+# 评分证据：每个维度引用具体轮次原话，支撑「为什么扣分」的可解释性
 class EvaluationEvidence(Base):
     __tablename__ = "evaluation_evidence"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -247,9 +272,11 @@ class EvaluationEvidence(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     next_action: Mapped[str] = mapped_column(Text, nullable=False)
     resume_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 每个维度只保留一条证据，避免前端展示时出现歧义
     __table_args__ = (UniqueConstraint("evaluation_id", "dimension"),)
 
 
+# 能力专项作答记录：用于能力模型的成长追踪
 class AbilityAttempt(Base):
     __tablename__ = "ability_attempts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -277,6 +304,7 @@ class Course(Base):
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now)
 
 
+# 课程进度：复合主键保证「学员 × 课程」只有一行
 class CourseProgress(Base):
     __tablename__ = "course_progress"
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -286,6 +314,7 @@ class CourseProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, onupdate=now)
 
 
+# 训练计划：tasks 存任务清单快照，tasks_version 用于兼容旧结构
 class TrainingPlan(Base):
     __tablename__ = "training_plans"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -317,6 +346,7 @@ class LessonVideoJob(Base):
     chapters: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, onupdate=now, nullable=False)
+    # 按计划 + 任务键查重与轮询进度是主要访问路径
     __table_args__ = (Index("idx_lesson_video_jobs_plan_task", "plan_id", "task_key"),)
 
 
@@ -345,6 +375,7 @@ class ModelUsageDaily(Base):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    # 按 UTC 日期分区：跨天自然切换新行，历史用量保留
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
     calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, onupdate=now)
@@ -359,5 +390,6 @@ class PasswordResetToken(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(UTC_DATETIME, nullable=False)
+    # 使用后写时间戳：单次有效，重放同一令牌会被拒
     used_at: Mapped[datetime | None] = mapped_column(UTC_DATETIME, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now)

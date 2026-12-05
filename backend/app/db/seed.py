@@ -11,11 +11,14 @@ from pathlib import Path
 
 from app.features.scenes.taxonomy import normalize_bank
 
+# 题库外置在仓库 content 目录，便于单独维护与扩充
 _BANK_FILE = Path(__file__).resolve().parents[3] / "content" / "question-banks.json"
+# 导入时一次性读入；文件不存在时退化为空表，种子流程照常进行
 QUESTION_BANKS: dict[str, list[dict]] = (
     json.loads(_BANK_FILE.read_text(encoding="utf-8")) if _BANK_FILE.is_file() else {}
 )
 
+# 内置场景种子：基础场景、分阶段场景、能力专项与 JD 场景
 SCENES = [
     {
         "id": "scene-interview-01",
@@ -438,8 +441,10 @@ SCENES = [
 
 ]
 
+# 已下线场景，种子时标记为不可用而不是物理删除
 RETIRED_SCENE_IDS = ("scene-report-01", "scene-negotiation-01", "scene-meeting-01")
 
+# 内置微课种子数据
 COURSES = [
     {
         "id": "course-logic-01",
@@ -485,6 +490,7 @@ COURSES = [
 
 
 async def seed_database(session: AsyncSession, include_demo_users: bool = True) -> None:
+    # 演示学生账号：缺失时才创建，不覆盖已有数据
     if include_demo_users and not await session.scalar(
         select(User.id).where(User.email == "student@example.com")
     ):
@@ -497,6 +503,7 @@ async def seed_database(session: AsyncSession, include_demo_users: bool = True) 
                 role="STUDENT",
             )
         )
+    # 演示管理员账号，同样只在缺失时创建
     if include_demo_users and not await session.scalar(
         select(User.id).where(User.email == "admin@example.com")
     ):
@@ -509,29 +516,39 @@ async def seed_database(session: AsyncSession, include_demo_users: bool = True) 
                 role="ADMIN",
             )
         )
+    # 先把历史分类名批量迁移成当前分类
     for legacy, category in LEGACY_CATEGORIES.items():
         await session.execute(
             update(Scene).where(Scene.category == legacy).values(category=category)
         )
+    # 逐个场景做 upsert：缺失则插入，存在则按种子字段覆盖
     for item in SCENES:
         scene = await session.get(Scene, item["id"])
+        # 新建场景：合并外置题库后再插入
         if scene is None:
             payload = dict(item)
+            # 种子没写题库时，用外置题库按 id 补齐
             if payload["id"] in QUESTION_BANKS and not payload.get("question_bank"):
                 payload["question_bank"] = QUESTION_BANKS[payload["id"]]
             session.add(Scene(**payload))
+        # 已存在：按种子内容覆盖字段，保证随版本更新
         else:
             for field, value in item.items():
                 setattr(scene, field, value)
+            # 仅当现有题库为空或无法归一化时，才用外置题库覆盖
             if item["id"] in QUESTION_BANKS and not normalize_bank(scene.question_bank):
                 scene.question_bank = QUESTION_BANKS[item["id"]]
+            # 重新启用，下线状态以种子为准
             scene.active = True
+    # 下线场景改为软删，保留历史报告对它的引用
     for scene_id in RETIRED_SCENE_IDS:
         old_scene = await session.get(Scene, scene_id)
         if old_scene is not None:
             old_scene.active = False
+    # 微课只补缺，不覆盖用户已编辑过的内容
     for item in COURSES:
         if not await session.get(Course, item["id"]):
             session.add(Course(**item))
+    # 以上改动一次性提交，避免中途失败留下半套种子数据
     await session.commit()
 

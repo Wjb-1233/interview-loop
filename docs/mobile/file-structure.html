@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>言阶 InterviewLoop · 项目结构图</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#12161d;--muted:#69707d;--card:#fff;--line:#e3e6ec;--accent:#4f46e5;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--fg:#e7e9ee;--muted:#98a1af;--card:#161922;--line:#252a34;--accent:#8b8cf9}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:9;background:var(--card);border-bottom:1px solid var(--line);padding:14px 14px 10px}
+h1{margin:0 0 2px;font-size:17px}
+.sub{margin:0;color:var(--muted);font-size:12px}
+.search{margin-top:10px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--fg);font-size:15px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.jump a{flex:0 0 auto;font-size:12px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none}
+main{padding:6px 12px 70px;max-width:820px;margin:0 auto}
+h2{font-size:14px;margin:22px 0 8px;display:flex;align-items:center;gap:8px}
+.cnt{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-weight:400}
+details{border-left:1px solid var(--line);margin-left:2px;padding-left:8px}
+details>summary{list-style:none;cursor:pointer;padding:6px 0;display:flex;align-items:center;gap:6px;font-size:13px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"\25B8";color:var(--muted);font-size:11px;transition:transform .12s}
+details[open]>summary::before{transform:rotate(90deg)}
+.dname{font-family:var(--mono);font-size:12.5px}
+.dc{color:var(--muted);font-size:11px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 8px;border-radius:8px}
+.row:hover{background:rgba(127,127,127,.08)}
+.nm{grid-column:1;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.ln{grid-column:2;grid-row:1;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.pz{grid-column:1/-1;color:var(--muted);font-size:12.5px;line-height:1.45}
+.hide{display:none}
+mark{background:rgba(255,208,0,.45);color:inherit;border-radius:2px}
+.empty{padding:24px 4px;color:var(--muted);font-size:13px;display:none}
+footer{color:var(--muted);font-size:11px;padding:0 14px 40px;max-width:820px;margin:0 auto}
+</style></head>
+<body>
+<header>
+  <h1>言阶 InterviewLoop · 项目结构图</h1>
+  <p class="sub">489 个文件 · 每个文件一句职责 · 搜名字或职责即可定位</p>
+  <div class="search"><input id="q" type="search" placeholder="搜索：voice / 评分 / router / composable" autocomplete="off"></div>
+</header>
+<div class="jump"><a href="#backend-app">后端应用</a><a href="#backend-other">后端周边</a><a href="#frontend-src">前端源码</a><a href="#frontend-other">前端周边</a><a href="#root-config">根目录配置</a><a href="#misc">文档 / 调研 / 工具</a></div>
+<main>
+<p class="empty" id="empty">没有匹配的文件，换个关键词</p>
+<section id="backend-app"><h2>后端应用<span class="cnt">134</span></h2><details class="dir" open><summary><span class="dname">core/</span><span class="dc">11</span></summary><div class="row" data-s="backend/app/core/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/core/audit.py 管理台操作留痕。">
+      <code class="nm">audit.py</code><span class="ln">51</span>
+      <span class="pz">管理台操作留痕。</span></div><div class="row" data-s="backend/app/core/config.py 从仓库根目录的 .env 读配置；未知变量忽略，便于多环境共用同一份代码">
+      <code class="nm">config.py</code><span class="ln">184</span>
+      <span class="pz">从仓库根目录的 .env 读配置；未知变量忽略，便于多环境共用同一份代码</span></div><div class="row" data-s="backend/app/core/errors.py 业务异常统一形状：http 状态 + 机器可读 code + 中文 detail，路由只抛不拼响应">
+      <code class="nm">errors.py</code><span class="ln">87</span>
+      <span class="pz">业务异常统一形状：HTTP 状态 + 机器可读 code + 中文 detail，路由只抛不拼响应</span></div><div class="row" data-s="backend/app/core/legacy_text.py 兼容历史数据：把旧维度名称统一成当前叫法。">
+      <code class="nm">legacy_text.py</code><span class="ln">42</span>
+      <span class="pz">兼容历史数据：把旧维度名称统一成当前叫法。</span></div><div class="row" data-s="backend/app/core/logging.py 单行 json 日志：便于采集器按字段检索，堆栈并入 exception 字段而不打散成多行">
+      <code class="nm">logging.py</code><span class="ln">35</span>
+      <span class="pz">单行 JSON 日志：便于采集器按字段检索，堆栈并入 exception 字段而不打散成多行</span></div><div class="row" data-s="backend/app/core/metrics.py 进程内指标：prometheus 文本格式，不引入额外依赖。">
+      <code class="nm">metrics.py</code><span class="ln">132</span>
+      <span class="pz">进程内指标：Prometheus 文本格式，不引入额外依赖。</span></div><div class="row" data-s="backend/app/core/process_stats.py 进程级资源观测（兼容 windows），供后台指标使用">
+      <code class="nm">process_stats.py</code><span class="ln">42</span>
+      <span class="pz">进程级资源观测（兼容 Windows），供后台指标使用</span></div><div class="row" data-s="backend/app/core/responses.py 统一成功响应：业务数据放 data，meta 只带服务端时间戳供前端排序">
+      <code class="nm">responses.py</code><span class="ln">9</span>
+      <span class="pz">统一成功响应：业务数据放 data，meta 只带服务端时间戳供前端排序</span></div><div class="row" data-s="backend/app/core/schemas.py 按下划线切分，第一段保留原样，后续各段首字母大写后拼接">
+      <code class="nm">schemas.py</code><span class="ln">29</span>
+      <span class="pz">按下划线切分，第一段保留原样，后续各段首字母大写后拼接</span></div><div class="row" data-s="backend/app/core/security.py argon2id 默认 64mib/次，并发登录会把内存打满（实测出现过 hashingerror: memory allocation error）。">
+      <code class="nm">security.py</code><span class="ln">181</span>
+      <span class="pz">argon2id 默认 64MiB/次，并发登录会把内存打满（实测出现过 HashingError: Memory allocation error）。</span></div></details><details class="dir" open><summary><span class="dname">db/</span><span class="dc">5</span></summary><div class="row" data-s="backend/app/db/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/db/base.py pool_pre_ping 先探活再借出：避免把连接池里的死连接交给请求">
+      <code class="nm">base.py</code><span class="ln">66</span>
+      <span class="pz">pool_pre_ping 先探活再借出：避免把连接池里的死连接交给请求</span></div><div class="row" data-s="backend/app/db/migrations.py 从 alembic 脚本目录读出代码侧期望的 head 版本集合">
+      <code class="nm">migrations.py</code><span class="ln">32</span>
+      <span class="pz">从 alembic 脚本目录读出代码侧期望的 head 版本集合</span></div><div class="row" data-s="backend/app/db/models.py preserve event order when a learner completes several actions in one second.">
+      <code class="nm">models.py</code><span class="ln">396</span>
+      <span class="pz">Preserve event order when a learner completes several actions in one second.</span></div><div class="row" data-s="backend/app/db/seed.py 题库外置在仓库 content 目录，便于单独维护与扩充">
+      <code class="nm">seed.py</code><span class="ln">555</span>
+      <span class="pz">题库外置在仓库 content 目录，便于单独维护与扩充</span></div></details><details class="dir" open><summary><span class="dname">features/</span><span class="dc">110</span></summary><details class="dir" open><summary><span class="dname">ability/</span><span class="dc">4</span></summary><div class="row" data-s="backend/app/features/ability/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">1</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/ability/router.py 由最新一份评分报告推导出待练维度；没有历史报告时返回 null，用空值而非 404 表达“暂无练习”">
+      <code class="nm">router.py</code><span class="ln">28</span>
+      <span class="pz">由最新一份评分报告推导出待练维度；没有历史报告时返回 null，用空值而非 404 表达“暂无练习”</span></div><div class="row" data-s="backend/app/features/ability/schemas.py 能力维度：逻辑性 / 相关性 / 正确性 / 简洁性">
+      <code class="nm">schemas.py</code><span class="ln">73</span>
+      <span class="pz">能力维度：逻辑性 / 相关性 / 正确性 / 简洁性</span></div><div class="row" data-s="backend/app/features/ability/service.py 能力诊断：把评分证据转成复习要点与演练建议">
+      <code class="nm">service.py</code><span class="ln">212</span>
+      <span class="pz">能力诊断：把评分证据转成复习要点与演练建议</span></div></details><details class="dir" open><summary><span class="dname">account/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/account/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">1</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/account/deletion.py 注销账号：删除个人数据与媒体文件，操作不可恢复。">
+      <code class="nm">deletion.py</code><span class="ln">122</span>
+      <span class="pz">注销账号：删除个人数据与媒体文件，操作不可恢复。</span></div><div class="row" data-s="backend/app/features/account/export.py 个人数据导出：给学员一份可带走的 json（合规与信任）。">
+      <code class="nm">export.py</code><span class="ln">178</span>
+      <span class="pz">个人数据导出：给学员一份可带走的 JSON（合规与信任）。</span></div></details><details class="dir" open><summary><span class="dname">admin/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/admin/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/admin/router.py 后台接口：总览、用户管理、场景/课程/会话/任务运营与导出">
+      <code class="nm">router.py</code><span class="ln">779</span>
+      <span class="pz">后台接口：总览、用户管理、场景/课程/会话/任务运营与导出</span></div><div class="row" data-s="backend/app/features/admin/schemas.py 管理端录入的完整场景定义；各字段长度上限用于挡住超大请求体">
+      <code class="nm">schemas.py</code><span class="ln">41</span>
+      <span class="pz">管理端录入的完整场景定义；各字段长度上限用于挡住超大请求体</span></div></details><details class="dir" open><summary><span class="dname">auth/</span><span class="dc">6</span></summary><div class="row" data-s="backend/app/features/auth/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/auth/email_verify.py 邮箱验证：注册后发链接，未验证时限制开始训练。">
+      <code class="nm">email_verify.py</code><span class="ln">95</span>
+      <span class="pz">邮箱验证：注册后发链接，未验证时限制开始训练。</span></div><div class="row" data-s="backend/app/features/auth/password_reset.py 忘记密码：邮件链接重置，smtp 未配置时回退为管理员工单。">
+      <code class="nm">password_reset.py</code><span class="ln">96</span>
+      <span class="pz">忘记密码：邮件链接重置，SMTP 未配置时回退为管理员工单。</span></div><div class="row" data-s="backend/app/features/auth/router.py 认证接口：注册、登录、刷新、登出、邮箱验证、找回密码">
+      <code class="nm">router.py</code><span class="ln">230</span>
+      <span class="pz">认证接口：注册、登录、刷新、登出、邮箱验证、找回密码</span></div><div class="row" data-s="backend/app/features/auth/schemas.py 注册入参：邮箱 + 密码 + 昵称，密码上限 72 与 bcrypt 的输入截断长度对齐">
+      <code class="nm">schemas.py</code><span class="ln">101</span>
+      <span class="pz">注册入参：邮箱 + 密码 + 昵称，密码上限 72 与 bcrypt 的输入截断长度对齐</span></div><div class="row" data-s="backend/app/features/auth/service.py 刷新令牌也只存哈希，库被读走时无法直接复用">
+      <code class="nm">service.py</code><span class="ln">265</span>
+      <span class="pz">刷新令牌也只存哈希，库被读走时无法直接复用</span></div></details><details class="dir" open><summary><span class="dname">avatar/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/avatar/__init__.py 在线数字人（simli）会话令牌。密钥只留在服务端，浏览器只拿到短时令牌。">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">在线数字人（Simli）会话令牌。密钥只留在服务端，浏览器只拿到短时令牌。</span></div><div class="row" data-s="backend/app/features/avatar/router.py 面试官数字人视频：只下发短时令牌，api key 永远不下发到浏览器。">
+      <code class="nm">router.py</code><span class="ln">19</span>
+      <span class="pz">面试官数字人视频：只下发短时令牌，API Key 永远不下发到浏览器。</span></div><div class="row" data-s="backend/app/features/avatar/service.py simli 会话令牌：服务端持有 api key，浏览器只拿 5 分钟有效的 session_token。">
+      <code class="nm">service.py</code><span class="ln">113</span>
+      <span class="pz">Simli 会话令牌：服务端持有 API Key，浏览器只拿 5 分钟有效的 session_token。</span></div></details><details class="dir" open><summary><span class="dname">courses/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/courses/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/courses/router.py 左连接只匹配当前用户的进度行：没有进度时 progress 为 none，避免对每门课再查一次">
+      <code class="nm">router.py</code><span class="ln">65</span>
+      <span class="pz">左连接只匹配当前用户的进度行：没有进度时 progress 为 None，避免对每门课再查一次</span></div><div class="row" data-s="backend/app/features/courses/schemas.py 课程详情/列表的统一返回结构">
+      <code class="nm">schemas.py</code><span class="ln">22</span>
+      <span class="pz">课程详情/列表的统一返回结构</span></div></details><details class="dir" open><summary><span class="dname">dashboard/</span><span class="dc">4</span></summary><div class="row" data-s="backend/app/features/dashboard/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/dashboard/router.py 成长看板只提供查询，鉴权与数据库会话走统一依赖">
+      <code class="nm">router.py</code><span class="ln">26</span>
+      <span class="pz">成长看板只提供查询，鉴权与数据库会话走统一依赖</span></div><div class="row" data-s="backend/app/features/dashboard/service.py 四维评分的键名与展示文案，顺序即前端展示顺序">
+      <code class="nm">service.py</code><span class="ln">146</span>
+      <span class="pz">四维评分的键名与展示文案，顺序即前端展示顺序</span></div><div class="row" data-s="backend/app/features/dashboard/summary.py 从同条件正式评分整理总结；读取看板不新增模型调用。">
+      <code class="nm">summary.py</code><span class="ln">48</span>
+      <span class="pz">从同条件正式评分整理总结；读取看板不新增模型调用。</span></div></details><details class="dir" open><summary><span class="dname">evaluations/</span><span class="dc">20</span></summary><div class="row" data-s="backend/app/features/evaluations/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/evaluations/agreement.py 评分一致性统计：模型分与人工标注的对照。">
+      <code class="nm">agreement.py</code><span class="ln">153</span>
+      <span class="pz">评分一致性统计：模型分与人工标注的对照。</span></div><div class="row" data-s="backend/app/features/evaluations/blind_study.py prepare blind session-level labels; never synthesize human judgments.">
+      <code class="nm">blind_study.py</code><span class="ln">51</span>
+      <span class="pz">Prepare blind session-level labels; never synthesize human judgments.</span></div><div class="row" data-s="backend/app/features/evaluations/comparison_view.py 两次训练的可视化对比：同一场景做四维逐轮全方位对比，不同场景只比通用指标。">
+      <code class="nm">comparison_view.py</code><span class="ln">322</span>
+      <span class="pz">两次训练的可视化对比：同一场景做四维逐轮全方位对比，不同场景只比通用指标。</span></div><div class="row" data-s="backend/app/features/evaluations/competencies.py validate role-specific assessment against this attempt's rubric and quotes.">
+      <code class="nm">competencies.py</code><span class="ln">114</span>
+      <span class="pz">Validate role-specific assessment against this attempt's rubric and quotes.</span></div><div class="row" data-s="backend/app/features/evaluations/consistency.py validate public model checks and detect score/check contradictions.">
+      <code class="nm">consistency.py</code><span class="ln">34</span>
+      <span class="pz">Validate public model checks and detect score/check contradictions.</span></div><div class="row" data-s="backend/app/features/evaluations/delivery.py 表达节奏分析：用 faster-whisper 拿到词级时间戳，算出语速与停顿。">
+      <code class="nm">delivery.py</code><span class="ln">143</span>
+      <span class="pz">表达节奏分析：用 faster-whisper 拿到词级时间戳，算出语速与停顿。</span></div><div class="row" data-s="backend/app/features/evaluations/fillers.py 保守识别口头语；单字语气词须独立出现，避免命中“名额、金额”等正常词。">
+      <code class="nm">fillers.py</code><span class="ln">23</span>
+      <span class="pz">保守识别口头语；单字语气词须独立出现，避免命中“名额、金额”等正常词。</span></div><div class="row" data-s="backend/app/features/evaluations/objectives.py 客观可复现的子指标：不依赖大模型，纯规则计算。">
+      <code class="nm">objectives.py</code><span class="ln">232</span>
+      <span class="pz">客观可复现的子指标：不依赖大模型，纯规则计算。</span></div><div class="row" data-s="backend/app/features/evaluations/plan_builder.py build and persist a plan from one report; preserve cumulative plan policy.">
+      <code class="nm">plan_builder.py</code><span class="ln">142</span>
+      <span class="pz">Build and persist a plan from one report; preserve cumulative plan policy.</span></div><div class="row" data-s="backend/app/features/evaluations/quality.py shared evidence requirements for reports and formal growth comparisons.">
+      <code class="nm">quality.py</code><span class="ln">113</span>
+      <span class="pz">Shared evidence requirements for reports and formal growth comparisons.</span></div><div class="row" data-s="backend/app/features/evaluations/report_queries.py read-only report projection and revision snapshots.">
+      <code class="nm">report_queries.py</code><span class="ln">149</span>
+      <span class="pz">Read-only report projection and revision snapshots.</span></div><div class="row" data-s="backend/app/features/evaluations/research.py research materials and strict two-rater calibration; never invent human scores.">
+      <code class="nm">research.py</code><span class="ln">227</span>
+      <span class="pz">Research materials and strict two-rater calibration; never invent human scores.</span></div><div class="row" data-s="backend/app/features/evaluations/router.py 评分路由统一前缀，openapi 文档里归到「智能评分」分组。">
+      <code class="nm">router.py</code><span class="ln">44</span>
+      <span class="pz">评分路由统一前缀，OpenAPI 文档里归到「智能评分」分组。</span></div><div class="row" data-s="backend/app/features/evaluations/schemas.py 模型输出的契约：解析失败即视为本次评分失败并触发降级，不写入半截报告。">
+      <code class="nm">schemas.py</code><span class="ln">91</span>
+      <span class="pz">模型输出的契约：解析失败即视为本次评分失败并触发降级，不写入半截报告。</span></div><div class="row" data-s="backend/app/features/evaluations/scoring.py scoring policy and evidence validation; no database commits.">
+      <code class="nm">scoring.py</code><span class="ln">338</span>
+      <span class="pz">Scoring policy and evidence validation; no database commits.</span></div><div class="row" data-s="backend/app/features/evaluations/service.py 评分核心：模型采样 → 证据回填 → 四维打分 → 报告缓存">
+      <code class="nm">service.py</code><span class="ln">726</span>
+      <span class="pz">评分核心：模型采样 → 证据回填 → 四维打分 → 报告缓存</span></div><div class="row" data-s="backend/app/features/evaluations/standards.py freeze the actual scoring instructions used by each new interview attempt.">
+      <code class="nm">standards.py</code><span class="ln">44</span>
+      <span class="pz">Freeze the actual scoring instructions used by each new interview attempt.</span></div><div class="row" data-s="backend/app/features/evaluations/status.py report quality is distinct from model availability and training lifecycle.">
+      <code class="nm">status.py</code><span class="ln">17</span>
+      <span class="pz">Report quality is distinct from model availability and training lifecycle.</span></div><div class="row" data-s="backend/app/features/evaluations/study.py small single-arm pre/post/transfer study. planned slots are never observations.">
+      <code class="nm">study.py</code><span class="ln">303</span>
+      <span class="pz">Small single-arm pre/post/transfer study. Planned slots are never observations.</span></div></details><details class="dir" open><summary><span class="dname">health/</span><span class="dc">2</span></summary><div class="row" data-s="backend/app/features/health/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/health/router.py 用独立会话跑一条最小查询探活，不经过业务逻辑">
+      <code class="nm">router.py</code><span class="ln">57</span>
+      <span class="pz">用独立会话跑一条最小查询探活，不经过业务逻辑</span></div></details><details class="dir" open><summary><span class="dname">lessons/</span><span class="dc">2</span></summary><div class="row" data-s="backend/app/features/lessons/remotion_render.py 用 remotion 渲染动态微课视频：幻灯片动画 + 中文旁白。">
+      <code class="nm">remotion_render.py</code><span class="ln">187</span>
+      <span class="pz">用 Remotion 渲染动态微课视频：幻灯片动画 + 中文旁白。</span></div><div class="row" data-s="backend/app/features/lessons/video.py 把一门微课渲染成带中文配音的 mp4（幻灯片 + tts + ffmpeg 合成）。">
+      <code class="nm">video.py</code><span class="ln">350</span>
+      <span class="pz">把一门微课渲染成带中文配音的 mp4（幻灯片 + TTS + ffmpeg 合成）。</span></div></details><details class="dir" open><summary><span class="dname">plans/</span><span class="dc">9</span></summary><div class="row" data-s="backend/app/features/plans/__init__.py 可执行训练计划功能。">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">可执行训练计划功能。</span></div><div class="row" data-s="backend/app/features/plans/generation.py generate a focused micro-lesson and follow-up tasks from an evaluation.">
+      <code class="nm">generation.py</code><span class="ln">191</span>
+      <span class="pz">Generate a focused micro-lesson and follow-up tasks from an evaluation.</span></div><div class="row" data-s="backend/app/features/plans/lesson_videos.py 把微课视频与计划中的固定课程关联，并兼容已有视频文件。">
+      <code class="nm">lesson_videos.py</code><span class="ln">438</span>
+      <span class="pz">把微课视频与计划中的固定课程关联，并兼容已有视频文件。</span></div><div class="row" data-s="backend/app/features/plans/personalization.py 能力建模与个性化排程。">
+      <code class="nm">personalization.py</code><span class="ln">234</span>
+      <span class="pz">能力建模与个性化排程。</span></div><div class="row" data-s="backend/app/features/plans/router.py 训练计划相关接口统一挂在 /training-plans 下，前端按功能分组调用">
+      <code class="nm">router.py</code><span class="ln">148</span>
+      <span class="pz">训练计划相关接口统一挂在 /training-plans 下，前端按功能分组调用</span></div><div class="row" data-s="backend/app/features/plans/scene_fit.py 场景与四维能力的匹配度。">
+      <code class="nm">scene_fit.py</code><span class="ln">127</span>
+      <span class="pz">场景与四维能力的匹配度。</span></div><div class="row" data-s="backend/app/features/plans/schemas.py 计划任务的对外视图：学习进度、练习/改写评价结果都通过它返回">
+      <code class="nm">schemas.py</code><span class="ln">75</span>
+      <span class="pz">计划任务的对外视图：学习进度、练习/改写评价结果都通过它返回</span></div><div class="row" data-s="backend/app/features/plans/service.py 计划核心：任务分派、进度推进、转课与计划改写检查">
+      <code class="nm">service.py</code><span class="ln">676</span>
+      <span class="pz">计划核心：任务分派、进度推进、转课与计划改写检查</span></div><div class="row" data-s="backend/app/features/plans/transfer.py independent transfer questions inside a completed plan; no model generation.">
+      <code class="nm">transfer.py</code><span class="ln">181</span>
+      <span class="pz">Independent transfer questions inside a completed plan; no model generation.</span></div></details><details class="dir" open><summary><span class="dname">recordings/</span><span class="dc">4</span></summary><div class="row" data-s="backend/app/features/recordings/cleanup.py 录制文件的保留策略：过期清理与孤儿文件回收。">
+      <code class="nm">cleanup.py</code><span class="ln">112</span>
+      <span class="pz">录制文件的保留策略：过期清理与孤儿文件回收。</span></div><div class="row" data-s="backend/app/features/recordings/router.py 录制回放：校验签名后返回文件（支持 range，便于拖动进度条）。">
+      <code class="nm">router.py</code><span class="ln">49</span>
+      <span class="pz">录制回放：校验签名后返回文件（支持 Range，便于拖动进度条）。</span></div><div class="row" data-s="backend/app/features/recordings/signing.py 录制回放的签名链接。">
+      <code class="nm">signing.py</code><span class="ln">52</span>
+      <span class="pz">录制回放的签名链接。</span></div><div class="row" data-s="backend/app/features/recordings/storage.py 面试录像与语音的留存：用于报告页回放。">
+      <code class="nm">storage.py</code><span class="ln">93</span>
+      <span class="pz">面试录像与语音的留存：用于报告页回放。</span></div></details><details class="dir" open><summary><span class="dname">scenes/</span><span class="dc">10</span></summary><div class="row" data-s="backend/app/features/scenes/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/scenes/bank.py 题库的版本化格式：导出/导入 yaml。">
+      <code class="nm">bank.py</code><span class="ln">133</span>
+      <span class="pz">题库的版本化格式：导出/导入 YAML。</span></div><div class="row" data-s="backend/app/features/scenes/copy.py 把一个场景复制成「我的场景」，用户可再改。">
+      <code class="nm">copy.py</code><span class="ln">89</span>
+      <span class="pz">把一个场景复制成「我的场景」，用户可再改。</span></div><div class="row" data-s="backend/app/features/scenes/draft.py 从 jd 起草场景：只根据 jd 里的要求生成问题，不编造公司事实。">
+      <code class="nm">draft.py</code><span class="ln">191</span>
+      <span class="pz">从 JD 起草场景：只根据 JD 里的要求生成问题，不编造公司事实。</span></div><div class="row" data-s="backend/app/features/scenes/mine_router.py 我的场景接口：/my-scenes。">
+      <code class="nm">mine_router.py</code><span class="ln">81</span>
+      <span class="pz">我的场景接口：/my-scenes。</span></div><div class="row" data-s="backend/app/features/scenes/mine.py 我的场景：学员自建私有场景的创建、编辑、删除与查询。">
+      <code class="nm">mine.py</code><span class="ln">190</span>
+      <span class="pz">我的场景：学员自建私有场景的创建、编辑、删除与查询。</span></div><div class="row" data-s="backend/app/features/scenes/router.py 场景列表：按分类/行业/岗位/难度筛选，再叠加关键字模糊搜">
+      <code class="nm">router.py</code><span class="ln">57</span>
+      <span class="pz">场景列表：按分类/行业/岗位/难度筛选，再叠加关键字模糊搜</span></div><div class="row" data-s="backend/app/features/scenes/schemas.py 单题的评分要点：必答点、可选表述、常见错误与迁移追问">
+      <code class="nm">schemas.py</code><span class="ln">78</span>
+      <span class="pz">单题的评分要点：必答点、可选表述、常见错误与迁移追问</span></div><div class="row" data-s="backend/app/features/scenes/service.py 分类 → 岗位能力（键名必须与 taxonomy.scenecategory 完全一致，否则会静默退到默认值）">
+      <code class="nm">service.py</code><span class="ln">145</span>
+      <span class="pz">分类 → 岗位能力（键名必须与 taxonomy.SceneCategory 完全一致，否则会静默退到默认值）</span></div><div class="row" data-s="backend/app/features/scenes/taxonomy.py 场景分类字面量，前端下拉与迁移脚本共用同一套取值">
+      <code class="nm">taxonomy.py</code><span class="ln">52</span>
+      <span class="pz">场景分类字面量，前端下拉与迁移脚本共用同一套取值</span></div></details><details class="dir" open><summary><span class="dname">scripts/</span><span class="dc">4</span></summary><div class="row" data-s="backend/app/features/scripts/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/scripts/router.py 话术接口：生成、列表、版本切换与试听">
+      <code class="nm">router.py</code><span class="ln">101</span>
+      <span class="pz">话术接口：生成、列表、版本切换与试听</span></div><div class="row" data-s="backend/app/features/scripts/schemas.py 生成脚本的入参：目标必填，其余为可选的场景与选题线索">
+      <code class="nm">schemas.py</code><span class="ln">40</span>
+      <span class="pz">生成脚本的入参：目标必填，其余为可选的场景与选题线索</span></div><div class="row" data-s="backend/app/features/scripts/service.py 历史数据里的旧维度名，读取与生成时统一映射到当前四维">
+      <code class="nm">service.py</code><span class="ln">176</span>
+      <span class="pz">历史数据里的旧维度名，读取与生成时统一映射到当前四维</span></div></details><details class="dir" open><summary><span class="dname">tasks/</span><span class="dc">2</span></summary><div class="row" data-s="backend/app/features/tasks/router.py 任务查询接口：前端轮询进度。">
+      <code class="nm">router.py</code><span class="ln">39</span>
+      <span class="pz">任务查询接口：前端轮询进度。</span></div><div class="row" data-s="backend/app/features/tasks/service.py read-only access to results produced by the retired video analysis worker.">
+      <code class="nm">service.py</code><span class="ln">11</span>
+      <span class="pz">Read-only access to results produced by the retired video analysis worker.</span></div></details><details class="dir" open><summary><span class="dname">telemetry/</span><span class="dc">2</span></summary><div class="row" data-s="backend/app/features/telemetry/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">1</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/telemetry/router.py 前端错误上报：白屏/未捕获异常至少留下可观测信号。">
+      <code class="nm">router.py</code><span class="ln">41</span>
+      <span class="pz">前端错误上报：白屏/未捕获异常至少留下可观测信号。</span></div></details><details class="dir" open><summary><span class="dname">training/</span><span class="dc">22</span></summary><div class="row" data-s="backend/app/features/training/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/features/training/answer_turns.py pair by answer round; the first message in dialogue_order wins duplicates.">
+      <code class="nm">answer_turns.py</code><span class="ln">48</span>
+      <span class="pz">Pair by answer round; the first message in dialogue_order wins duplicates.</span></div><div class="row" data-s="backend/app/features/training/comparison_conditions.py shared comparison conditions for reports and the growth dashboard.">
+      <code class="nm">comparison_conditions.py</code><span class="ln">16</span>
+      <span class="pz">Shared comparison conditions for reports and the growth dashboard.</span></div><div class="row" data-s="backend/app/features/training/comparison.py 同题横向对比：同一道题在不同场次里的回答并排看。">
+      <code class="nm">comparison.py</code><span class="ln">137</span>
+      <span class="pz">同题横向对比：同一道题在不同场次里的回答并排看。</span></div><div class="row" data-s="backend/app/features/training/conditions.py one edit policy shared by the api and the interview settings ui.">
+      <code class="nm">conditions.py</code><span class="ln">33</span>
+      <span class="pz">One edit policy shared by the API and the interview settings UI.</span></div><div class="row" data-s="backend/app/features/training/evidence.py evidence-driven turn decisions; only literal answer quotes enter the trace.">
+      <code class="nm">evidence.py</code><span class="ln">190</span>
+      <span class="pz">Evidence-driven turn decisions; only literal answer quotes enter the trace.</span></div><div class="row" data-s="backend/app/features/training/graph.py 训练状态图：轮次阶段、允许的跳转与结束条件">
+      <code class="nm">graph.py</code><span class="ln">230</span>
+      <span class="pz">训练状态图：轮次阶段、允许的跳转与结束条件</span></div><div class="row" data-s="backend/app/features/training/hint_keywords.py 提示卡关键词：从当前问题切名词性片段，场景固定标签只做兜底。">
+      <code class="nm">hint_keywords.py</code><span class="ln">166</span>
+      <span class="pz">提示卡关键词：从当前问题切名词性片段，场景固定标签只做兜底。</span></div><div class="row" data-s="backend/app/features/training/job_match.py jd × 简历匹配分析：在提交岗位描述时与题目计划一起生成。">
+      <code class="nm">job_match.py</code><span class="ln">136</span>
+      <span class="pz">JD × 简历匹配分析：在提交岗位描述时与题目计划一起生成。</span></div><div class="row" data-s="backend/app/features/training/language.py conservative context checks for lightweight coaching labels.">
+      <code class="nm">language.py</code><span class="ln">62</span>
+      <span class="pz">Conservative context checks for lightweight coaching labels.</span></div><div class="row" data-s="backend/app/features/training/message_order.py 文字回复与录音转写的轮次含义不同，按业务顺序排列问答。">
+      <code class="nm">message_order.py</code><span class="ln">31</span>
+      <span class="pz">文字回复与录音转写的轮次含义不同，按业务顺序排列问答。</span></div><div class="row" data-s="backend/app/features/training/policy.py distinct product gates: a report, a trend sample and a completed plan task.">
+      <code class="nm">policy.py</code><span class="ln">10</span>
+      <span class="pz">Distinct product gates: a report, a trend sample and a completed plan task.</span></div><div class="row" data-s="backend/app/features/training/preparation.py 计算本场训练的计划完成轮数下限（计划任务为视频动作时更宽松，用它自己的常量）">
+      <code class="nm">preparation.py</code><span class="ln">52</span>
+      <span class="pz">计算本场训练的计划完成轮数下限（计划任务为视频动作时更宽松，用它自己的常量）</span></div><div class="row" data-s="backend/app/features/training/question_catalog.py authored python-backend review material, not expert-certified ground truth.">
+      <code class="nm">question_catalog.py</code><span class="ln">125</span>
+      <span class="pz">Authored Python-backend review material, not expert-certified ground truth.</span></div><div class="row" data-s="backend/app/features/training/question_coverage.py coverage means a required question actually appeared, independent of turn count.">
+      <code class="nm">question_coverage.py</code><span class="ln">48</span>
+      <span class="pz">Coverage means a required question actually appeared, independent of turn count.</span></div><div class="row" data-s="backend/app/features/training/resume.py small, bounded docx extraction and resume-grounded opening questions.">
+      <code class="nm">resume.py</code><span class="ln">131</span>
+      <span class="pz">Small, bounded DOCX extraction and resume-grounded opening questions.</span></div><div class="row" data-s="backend/app/features/training/router.py 训练接口：开始、推进一轮、结束、错题本">
+      <code class="nm">router.py</code><span class="ln">515</span>
+      <span class="pz">训练接口：开始、推进一轮、结束、错题本</span></div><div class="row" data-s="backend/app/features/training/rubrics.py versioned interview criteria, snapshotted when a new attempt is created.">
+      <code class="nm">rubrics.py</code><span class="ln">118</span>
+      <span class="pz">Versioned interview criteria, snapshotted when a new attempt is created.</span></div><div class="row" data-s="backend/app/features/training/schemas.py 新建训练会话的入参：场景、模式、追问深度与可选的训练计划任务绑定">
+      <code class="nm">schemas.py</code><span class="ln">153</span>
+      <span class="pz">新建训练会话的入参：场景、模式、追问深度与可选的训练计划任务绑定</span></div><div class="row" data-s="backend/app/features/training/service.py 训练核心：出题与追问状态机、开场白、错题记录">
+      <code class="nm">service.py</code><span class="ln">1160</span>
+      <span class="pz">训练核心：出题与追问状态机、开场白、错题记录</span></div><div class="row" data-s="backend/app/features/training/transcript.py project editable media transcripts from the same canonical pairs as scoring.">
+      <code class="nm">transcript.py</code><span class="ln">26</span>
+      <span class="pz">Project editable media transcripts from the same canonical pairs as scoring.</span></div><div class="row" data-s="backend/app/features/training/workflow.py application use case for ending a training attempt.">
+      <code class="nm">workflow.py</code><span class="ln">32</span>
+      <span class="pz">Application use case for ending a training attempt.</span></div></details><details class="dir" open><summary><span class="dname">video/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/video/metrics.py 视频面试的镜头表现分析。">
+      <code class="nm">metrics.py</code><span class="ln">266</span>
+      <span class="pz">视频面试的镜头表现分析。</span></div><div class="row" data-s="backend/app/features/video/router.py compatibility tombstone for the retired recording-upload workflow.">
+      <code class="nm">router.py</code><span class="ln">13</span>
+      <span class="pz">Compatibility tombstone for the retired recording-upload workflow.</span></div><div class="row" data-s="backend/app/features/video/segments.py v-03：把整段录像按题目时间窗切成独立的答题片段。">
+      <code class="nm">segments.py</code><span class="ln">103</span>
+      <span class="pz">V-03：把整段录像按题目时间窗切成独立的答题片段。</span></div></details><details class="dir" open><summary><span class="dname">voice/</span><span class="dc">3</span></summary><div class="row" data-s="backend/app/features/voice/pipeline.py 基于 pipecat 的语音对练管线（本地 stt + deepseek + 系统 tts）。">
+      <code class="nm">pipeline.py</code><span class="ln">257</span>
+      <span class="pz">基于 pipecat 的语音对练管线（本地 STT + DeepSeek + 系统 TTS）。</span></div><div class="row" data-s="backend/app/features/voice/router.py 豆包端到端实时语音（seeduplex / v3 duplex）代理。">
+      <code class="nm">router.py</code><span class="ln">452</span>
+      <span class="pz">豆包端到端实时语音（Seeduplex / v3 duplex）代理。</span></div><div class="row" data-s="backend/app/features/voice/session.py 把一次语音对练的转写文本落成一个训练会话，接上现有评分链路。">
+      <code class="nm">session.py</code><span class="ln">158</span>
+      <span class="pz">把一次语音对练的转写文本落成一个训练会话，接上现有评分链路。</span></div></details><div class="row" data-s="backend/app/features/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div></details><details class="dir" open><summary><span class="dname">infrastructure/</span><span class="dc">6</span></summary><div class="row" data-s="backend/app/infrastructure/__init__.py 包标记（目录即模块，无逻辑）">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/infrastructure/ffmpeg.py 优先用仓库内置的 ffmpeg-static，保证离线与干净环境也有可执行文件">
+      <code class="nm">ffmpeg.py</code><span class="ln">17</span>
+      <span class="pz">优先用仓库内置的 ffmpeg-static，保证离线与干净环境也有可执行文件</span></div><div class="row" data-s="backend/app/infrastructure/llm.py 只有供应商真的报了 token 数才计入用量，缺字段按「未上报」单独计数">
+      <code class="nm">llm.py</code><span class="ln">277</span>
+      <span class="pz">只有供应商真的报了 token 数才计入用量，缺字段按「未上报」单独计数</span></div><div class="row" data-s="backend/app/infrastructure/mailer.py 邮件发送：忘记密码链接。">
+      <code class="nm">mailer.py</code><span class="ln">78</span>
+      <span class="pz">邮件发送：忘记密码链接。</span></div><div class="row" data-s="backend/app/infrastructure/narration.py 微课旁白合成。">
+      <code class="nm">narration.py</code><span class="ln">317</span>
+      <span class="pz">微课旁白合成。</span></div><div class="row" data-s="backend/app/infrastructure/rate_limit.py redis 优先、内存兜底的限流器：redis 一旦失败就整体降级，不逐次重试拖慢请求">
+      <code class="nm">rate_limit.py</code><span class="ln">240</span>
+      <span class="pz">Redis 优先、内存兜底的限流器：Redis 一旦失败就整体降级，不逐次重试拖慢请求</span></div></details><div class="row" data-s="backend/app/__init__.py 包标记（目录即模块，无逻辑）"><code class="nm">__init__.py</code><span class="ln">2</span><span class="pz">包标记（目录即模块，无逻辑）</span></div><div class="row" data-s="backend/app/main.py 应用装配：中间件、三层异常处理、17 个路由统一挂到 /api/v1"><code class="nm">main.py</code><span class="ln">341</span><span class="pz">应用装配：中间件、三层异常处理、17 个路由统一挂到 /api/v1</span></div></section>
+<section id="backend-other"><h2>后端周边<span class="cnt">121</span></h2><details class="dir" open><summary><span class="dname">docs/</span><span class="dc">2</span></summary><div class="row" data-s="backend/docs/延迟实测.json 数据 / 配置文件">
+      <code class="nm">延迟实测.json</code><span class="ln">57</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="backend/docs/延迟实测.md 延迟实测（a-03）">
+      <code class="nm">延迟实测.md</code><span class="ln">54</span>
+      <span class="pz">延迟实测（A-03）</span></div></details><details class="dir" open><summary><span class="dname">scripts/</span><span class="dc">18</span></summary><details class="dir" open><summary><span class="dname">archive/</span><span class="dc">6</span></summary><div class="row" data-s="backend/scripts/archive/export_question_bank.py 把场景题库导出成 yaml，便于版本管理。">
+      <code class="nm">export_question_bank.py</code><span class="ln">42</span>
+      <span class="pz">把场景题库导出成 YAML，便于版本管理。</span></div><div class="row" data-s="backend/scripts/archive/import_question_bank.py 从 yaml 导入题库：按标题新建或更新。">
+      <code class="nm">import_question_bank.py</code><span class="ln">87</span>
+      <span class="pz">从 YAML 导入题库：按标题新建或更新。</span></div><div class="row" data-s="backend/scripts/archive/normalize_scripts.py 清洗历史话术数据：旧维度名与异常风格值。">
+      <code class="nm">normalize_scripts.py</code><span class="ln">32</span>
+      <span class="pz">清洗历史话术数据：旧维度名与异常风格值。</span></div><div class="row" data-s="backend/scripts/archive/purge_legacy_content.py 清掉库里残留的旧维度文案。">
+      <code class="nm">purge_legacy_content.py</code><span class="ln">117</span>
+      <span class="pz">清掉库里残留的旧维度文案。</span></div><div class="row" data-s="backend/scripts/archive/readme.md 归档脚本">
+      <code class="nm">README.md</code><span class="ln">9</span>
+      <span class="pz">归档脚本</span></div><div class="row" data-s="backend/scripts/archive/seed_question_bank.py 导出：bank_for / main">
+      <code class="nm">seed_question_bank.py</code><span class="ln">44</span>
+      <span class="pz">导出：bank_for / main</span></div></details><div class="row" data-s="backend/scripts/__init__.py operational scripts for release verification.">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">Operational scripts for release verification.</span></div><div class="row" data-s="backend/scripts/cleanup_empty_sessions.py 清理&quot;啥也没干&quot;的空训练会话：0 轮、没有用户回答、没有评分、也没有消息的占位记录。">
+      <code class="nm">cleanup_empty_sessions.py</code><span class="ln">98</span>
+      <span class="pz">清理&quot;啥也没干&quot;的空训练会话：0 轮、没有用户回答、没有评分、也没有消息的占位记录。</span></div><div class="row" data-s="backend/scripts/cleanup_refresh_tokens.py 清理已过期或已撤销的刷新令牌。">
+      <code class="nm">cleanup_refresh_tokens.py</code><span class="ln">17</span>
+      <span class="pz">清理已过期或已撤销的刷新令牌。</span></div><div class="row" data-s="backend/scripts/cleanup_test_users.py 导出：is_test_user / main">
+      <code class="nm">cleanup_test_users.py</code><span class="ln">32</span>
+      <span class="pz">导出：is_test_user / main</span></div><div class="row" data-s="backend/scripts/export_annotation_batch.py 导出一批评分证据，供人工标注打分。">
+      <code class="nm">export_annotation_batch.py</code><span class="ln">148</span>
+      <span class="pz">导出一批评分证据，供人工标注打分。</span></div><div class="row" data-s="backend/scripts/generate_scenes.py 批量生成面试场景（草稿），生成后默认不对外开放，由管理员审核。">
+      <code class="nm">generate_scenes.py</code><span class="ln">250</span>
+      <span class="pz">批量生成面试场景（草稿），生成后默认不对外开放，由管理员审核。</span></div><div class="row" data-s="backend/scripts/load_test.py concurrent training endpoint benchmark with a machine-readable release report.">
+      <code class="nm">load_test.py</code><span class="ln">401</span>
+      <span class="pz">Concurrent training endpoint benchmark with a machine-readable release report.</span></div><div class="row" data-s="backend/scripts/measure_latency.py a-03：实测训练链路的响应延迟，输出 p50/p95。">
+      <code class="nm">measure_latency.py</code><span class="ln">242</span>
+      <span class="pz">A-03：实测训练链路的响应延迟，输出 p50/p95。</span></div><div class="row" data-s="backend/scripts/research.py prepare and analyze calibration/study materials without writing business data.">
+      <code class="nm">research.py</code><span class="ln">119</span>
+      <span class="pz">Prepare and analyze calibration/study materials without writing business data.</span></div><div class="row" data-s="backend/scripts/score_agreement.py 读取人工标注结果，计算与模型评分的一致性。">
+      <code class="nm">score_agreement.py</code><span class="ln">103</span>
+      <span class="pz">读取人工标注结果，计算与模型评分的一致性。</span></div><div class="row" data-s="backend/scripts/seed_demo_students.py 导出：scores_for / main">
+      <code class="nm">seed_demo_students.py</code><span class="ln">151</span>
+      <span class="pz">导出：scores_for / main</span></div><div class="row" data-s="backend/scripts/upgrade_product.py back up affected records before applying the product cleanup migration.">
+      <code class="nm">upgrade_product.py</code><span class="ln">40</span>
+      <span class="pz">Back up affected records before applying the product cleanup migration.</span></div></details><details class="dir" open><summary><span class="dname">tests/</span><span class="dc">100</span></summary><details class="dir" open><summary><span class="dname">support/</span><span class="dc">4</span></summary><div class="row" data-s="backend/tests/support/__init__.py shared fixtures and factories; never import a test module as a library.">
+      <code class="nm">__init__.py</code><span class="ln">2</span>
+      <span class="pz">Shared fixtures and factories; never import a test module as a library.</span></div><div class="row" data-s="backend/tests/support/factories.py 测试用例：make_docx">
+      <code class="nm">factories.py</code><span class="ln">97</span>
+      <span class="pz">测试用例：make_docx</span></div><div class="row" data-s="backend/tests/support/growth.py mysql datetime stores whole seconds. historical questions must">
+      <code class="nm">growth.py</code><span class="ln">35</span>
+      <span class="pz">MySQL DATETIME stores whole seconds. Historical questions must</span></div><div class="row" data-s="backend/tests/support/llm_stub.py local deterministic openai-compatible fixture for e2e and load-tool checks.">
+      <code class="nm">llm_stub.py</code><span class="ln">47</span>
+      <span class="pz">Local deterministic OpenAI-compatible fixture for E2E and load-tool checks.</span></div></details><div class="row" data-s="backend/tests/complexity_baseline.json 测试用例">
+      <code class="nm">complexity_baseline.json</code><span class="ln">43</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="backend/tests/conftest.py make the complete test suite independent from developer and production data.">
+      <code class="nm">conftest.py</code><span class="ln">79</span>
+      <span class="pz">Make the complete test suite independent from developer and production data.</span></div><div class="row" data-s="backend/tests/plan_task_helper.py 测试辅助：给新计划注入一个可训练任务（产品已不再自动生成复练任务）。">
+      <code class="nm">plan_task_helper.py</code><span class="ln">29</span>
+      <span class="pz">测试辅助：给新计划注入一个可训练任务（产品已不再自动生成复练任务）。</span></div><div class="row" data-s="backend/tests/test_ability_practice.py 测试用例：test_weakest_dimension_practice_uses_real_answer_and_persists_feedback">
+      <code class="nm">test_ability_practice.py</code><span class="ln">91</span>
+      <span class="pz">测试用例：test_weakest_dimension_practice_uses_real_answer_and_persists_feedback</span></div><div class="row" data-s="backend/tests/test_account_deletion.py 注销账号与前端错误上报。">
+      <code class="nm">test_account_deletion.py</code><span class="ln">274</span>
+      <span class="pz">注销账号与前端错误上报。</span></div><div class="row" data-s="backend/tests/test_account_export.py 个人数据导出：内容归用户所有，且不包含他人数据。">
+      <code class="nm">test_account_export.py</code><span class="ln">61</span>
+      <span class="pz">个人数据导出：内容归用户所有，且不包含他人数据。</span></div><div class="row" data-s="backend/tests/test_admin_management.py 测试用例：test_admin_can_manage_catalog_users_and_export_reports">
+      <code class="nm">test_admin_management.py</code><span class="ln">58</span>
+      <span class="pz">测试用例：test_admin_can_manage_catalog_users_and_export_reports</span></div><div class="row" data-s="backend/tests/test_admin_tasks.py 后台任务管理接口测试。">
+      <code class="nm">test_admin_tasks.py</code><span class="ln">32</span>
+      <span class="pz">后台任务管理接口测试。</span></div><div class="row" data-s="backend/tests/test_agreement.py 评分一致性统计的单元测试。">
+      <code class="nm">test_agreement.py</code><span class="ln">42</span>
+      <span class="pz">评分一致性统计的单元测试。</span></div><div class="row" data-s="backend/tests/test_answer_turn_contract.py 测试用例：test_pairing_is_by_answer_round_not_message_list_position">
+      <code class="nm">test_answer_turn_contract.py</code><span class="ln">47</span>
+      <span class="pz">测试用例：test_pairing_is_by_answer_round_not_message_list_position</span></div><div class="row" data-s="backend/tests/test_api_model_utc.py 测试用例：test_naive_datetime_is_serialized_as_utc">
+      <code class="nm">test_api_model_utc.py</code><span class="ln">20</span>
+      <span class="pz">测试用例：test_naive_datetime_is_serialized_as_utc</span></div><div class="row" data-s="backend/tests/test_api_smoke.py 测试用例：send_rounds">
+      <code class="nm">test_api_smoke.py</code><span class="ln">200</span>
+      <span class="pz">测试用例：send_rounds</span></div><div class="row" data-s="backend/tests/test_architecture_cleanup.py 测试用例：test_conversion_freezes_sources_preserves_video_progress_and_does_not_guess">
+      <code class="nm">test_architecture_cleanup.py</code><span class="ln">83</span>
+      <span class="pz">测试用例：test_conversion_freezes_sources_preserves_video_progress_and_does_not_guess</span></div><div class="row" data-s="backend/tests/test_audit_logs.py 管理台审计日志：管理操作留痕，普通用户不可见。">
+      <code class="nm">test_audit_logs.py</code><span class="ln">64</span>
+      <span class="pz">管理台审计日志：管理操作留痕，普通用户不可见。</span></div><div class="row" data-s="backend/tests/test_auth_consent.py 注册的《隐私政策》同意位：不勾选必须被拒绝，勾选后正常创建账号。">
+      <code class="nm">test_auth_consent.py</code><span class="ln">53</span>
+      <span class="pz">注册的《隐私政策》同意位：不勾选必须被拒绝，勾选后正常创建账号。</span></div><div class="row" data-s="backend/tests/test_auth_tokens.py 令牌用途（typ）隔离：只有 typ=access 的令牌能当登录态用。">
+      <code class="nm">test_auth_tokens.py</code><span class="ln">80</span>
+      <span class="pz">令牌用途（typ）隔离：只有 typ=access 的令牌能当登录态用。</span></div><div class="row" data-s="backend/tests/test_avatar_session.py 在线数字人令牌接口：没有密钥就 503 让前端回退，上游失败 502，成功也绝不下发密钥。">
+      <code class="nm">test_avatar_session.py</code><span class="ln">108</span>
+      <span class="pz">在线数字人令牌接口：没有密钥就 503 让前端回退，上游失败 502，成功也绝不下发密钥。</span></div><div class="row" data-s="backend/tests/test_borrow_features.py 测试用例：test_job_description_builds_question_plan">
+      <code class="nm">test_borrow_features.py</code><span class="ln">273</span>
+      <span class="pz">测试用例：test_job_description_builds_question_plan</span></div><div class="row" data-s="backend/tests/test_business_rules.py 业务规则回归：计划任务必须由真实训练支撑，报告只与同场景历史比较。">
+      <code class="nm">test_business_rules.py</code><span class="ln">128</span>
+      <span class="pz">业务规则回归：计划任务必须由真实训练支撑，报告只与同场景历史比较。</span></div><div class="row" data-s="backend/tests/test_complexity_gate.py complexity ratchet: no function may get more complex than its recorded baseline.">
+      <code class="nm">test_complexity_gate.py</code><span class="ln">78</span>
+      <span class="pz">Complexity ratchet: no function may get more complex than its recorded baseline.</span></div><div class="row" data-s="backend/tests/test_config.py 测试用例：production_settings">
+      <code class="nm">test_config.py</code><span class="ln">78</span>
+      <span class="pz">测试用例：production_settings</span></div><div class="row" data-s="backend/tests/test_course_completion.py 完成学习不等于练习通过。">
+      <code class="nm">test_course_completion.py</code><span class="ln">66</span>
+      <span class="pz">完成学习不等于练习通过。</span></div><div class="row" data-s="backend/tests/test_dashboard_growth.py 测试用例：test_auto_matching_never_mixes_different_conditions">
+      <code class="nm">test_dashboard_growth.py</code><span class="ln">169</span>
+      <span class="pz">测试用例：test_auto_matching_never_mixes_different_conditions</span></div><div class="row" data-s="backend/tests/test_datetime_precision.py 测试用例：test_database_roundtrip_preserves_subsecond_interview_order">
+      <code class="nm">test_datetime_precision.py</code><span class="ln">27</span>
+      <span class="pz">测试用例：test_database_roundtrip_preserves_subsecond_interview_order</span></div><div class="row" data-s="backend/tests/test_email_verification.py 邮箱验证：开启后未验证不能开始训练，验证后恢复。">
+      <code class="nm">test_email_verification.py</code><span class="ln">88</span>
+      <span class="pz">邮箱验证：开启后未验证不能开始训练，验证后恢复。</span></div><div class="row" data-s="backend/tests/test_empty_session_cleanup.py 0 轮占位会话：列表不展示，兜底脚本只删真正的空场次。">
+      <code class="nm">test_empty_session_cleanup.py</code><span class="ln">89</span>
+      <span class="pz">0 轮占位会话：列表不展示，兜底脚本只删真正的空场次。</span></div><div class="row" data-s="backend/tests/test_evaluation_evidence.py 测试用例：test_report_keeps_only_verifiable_score_evidence">
+      <code class="nm">test_evaluation_evidence.py</code><span class="ln">105</span>
+      <span class="pz">测试用例：test_report_keeps_only_verifiable_score_evidence</span></div><div class="row" data-s="backend/tests/test_evaluation_quality.py 测试用例：report">
+      <code class="nm">test_evaluation_quality.py</code><span class="ln">170</span>
+      <span class="pz">测试用例：report</span></div><div class="row" data-s="backend/tests/test_evaluation_risk_flags.py 评分可信度：矛盾分数在读取层标为不可用，表达风险字段落库并可读出。">
+      <code class="nm">test_evaluation_risk_flags.py</code><span class="ln">91</span>
+      <span class="pz">评分可信度：矛盾分数在读取层标为不可用，表达风险字段落库并可读出。</span></div><div class="row" data-s="backend/tests/test_evidence_driven_interview.py 测试用例：test_blank_model_observation_does_not_discard_valid_quotes">
+      <code class="nm">test_evidence_driven_interview.py</code><span class="ln">193</span>
+      <span class="pz">测试用例：test_blank_model_observation_does_not_discard_valid_quotes</span></div><div class="row" data-s="backend/tests/test_filler_boundaries.py 测试用例：test_normal_words_do_not_become_single_character_fillers">
+      <code class="nm">test_filler_boundaries.py</code><span class="ln">41</span>
+      <span class="pz">测试用例：test_normal_words_do_not_become_single_character_fillers</span></div><div class="row" data-s="backend/tests/test_flow_regressions.py 流程回归：视频任务先结束会话再评分、计划任务不再派生新计划、降级报告可重算。">
+      <code class="nm">test_flow_regressions.py</code><span class="ln">121</span>
+      <span class="pz">流程回归：视频任务先结束会话再评分、计划任务不再派生新计划、降级报告可重算。</span></div><div class="row" data-s="backend/tests/test_functional_audit.py 测试用例：test_short_job_description_is_rejected_without_creating_a_session">
+      <code class="nm">test_functional_audit.py</code><span class="ln">154</span>
+      <span class="pz">测试用例：test_short_job_description_is_rejected_without_creating_a_session</span></div><div class="row" data-s="backend/tests/test_functional_repairs.py regressions for the november 24 functional audit (no external ai/media calls).">
+      <code class="nm">test_functional_repairs.py</code><span class="ln">276</span>
+      <span class="pz">Regressions for the November 24 functional audit (no external AI/media calls).</span></div><div class="row" data-s="backend/tests/test_graph.py 测试用例：test_training_never_exceeds_twelve_rounds">
+      <code class="nm">test_graph.py</code><span class="ln">123</span>
+      <span class="pz">测试用例：test_training_never_exceeds_twelve_rounds</span></div><div class="row" data-s="backend/tests/test_hint.py 提示卡：给出结构与关键词，不泄露完整答案。">
+      <code class="nm">test_hint.py</code><span class="ln">123</span>
+      <span class="pz">提示卡：给出结构与关键词，不泄露完整答案。</span></div><div class="row" data-s="backend/tests/test_interview_exit.py 测试用例：prepare">
+      <code class="nm">test_interview_exit.py</code><span class="ln">109</span>
+      <span class="pz">测试用例：prepare</span></div><div class="row" data-s="backend/tests/test_interviewer_boundaries.py 测试用例：create">
+      <code class="nm">test_interviewer_boundaries.py</code><span class="ln">97</span>
+      <span class="pz">测试用例：create</span></div><div class="row" data-s="backend/tests/test_job_match.py jd × 简历匹配分析的单元测试。">
+      <code class="nm">test_job_match.py</code><span class="ln">40</span>
+      <span class="pz">JD × 简历匹配分析的单元测试。</span></div><div class="row" data-s="backend/tests/test_learning_loop.py 测试用例：finish_training">
+      <code class="nm">test_learning_loop.py</code><span class="ln">95</span>
+      <span class="pz">测试用例：finish_training</span></div><div class="row" data-s="backend/tests/test_lesson_fallback.py 微课渲染兜底：没有 node 或 remotion 报错时回退 python 引擎。">
+      <code class="nm">test_lesson_fallback.py</code><span class="ln">43</span>
+      <span class="pz">微课渲染兜底：没有 Node 或 Remotion 报错时回退 Python 引擎。</span></div><div class="row" data-s="backend/tests/test_lesson_generation.py 测试用例：test_lesson_generated_on_demand">
+      <code class="nm">test_lesson_generation.py</code><span class="ln">152</span>
+      <span class="pz">测试用例：test_lesson_generated_on_demand</span></div><div class="row" data-s="backend/tests/test_lesson_replay.py 课程视频生成后应能跨页面、跨引擎配置回看。">
+      <code class="nm">test_lesson_replay.py</code><span class="ln">187</span>
+      <span class="pz">课程视频生成后应能跨页面、跨引擎配置回看。</span></div><div class="row" data-s="backend/tests/test_lesson_video_jobs.py 微课视频后台队列：入队幂等、worker 推进、卡死重置与进度查询。">
+      <code class="nm">test_lesson_video_jobs.py</code><span class="ln">306</span>
+      <span class="pz">微课视频后台队列：入队幂等、worker 推进、卡死重置与进度查询。</span></div><div class="row" data-s="backend/tests/test_llm_health.py 测试用例：llm_settings">
+      <code class="nm">test_llm_health.py</code><span class="ln">89</span>
+      <span class="pz">测试用例：llm_settings</span></div><div class="row" data-s="backend/tests/test_llm_json.py 测试用例：test_json_provider_envelopes_preserve_original_content">
+      <code class="nm">test_llm_json.py</code><span class="ln">29</span>
+      <span class="pz">测试用例：test_json_provider_envelopes_preserve_original_content</span></div><div class="row" data-s="backend/tests/test_load_test.py 测试用例：test_percentile_uses_linear_interpolation">
+      <code class="nm">test_load_test.py</code><span class="ln">97</span>
+      <span class="pz">测试用例：test_percentile_uses_linear_interpolation</span></div><div class="row" data-s="backend/tests/test_metrics.py 指标端点：prometheus 文本格式，标签只到路由模板。">
+      <code class="nm">test_metrics.py</code><span class="ln">54</span>
+      <span class="pz">指标端点：Prometheus 文本格式，标签只到路由模板。</span></div><div class="row" data-s="backend/tests/test_migrations.py 测试用例：table_names">
+      <code class="nm">test_migrations.py</code><span class="ln">76</span>
+      <span class="pz">测试用例：table_names</span></div><div class="row" data-s="backend/tests/test_model_quota.py 测试用例：test_daily_quota_blocks_after_limit">
+      <code class="nm">test_model_quota.py</code><span class="ln">144</span>
+      <span class="pz">测试用例：test_daily_quota_blocks_after_limit</span></div><div class="row" data-s="backend/tests/test_my_scenes.py 我的场景：创建校验、私有隔离、能进训练与推荐。">
+      <code class="nm">test_my_scenes.py</code><span class="ln">123</span>
+      <span class="pz">我的场景：创建校验、私有隔离、能进训练与推荐。</span></div><div class="row" data-s="backend/tests/test_narration.py 微课旁白：切句与降级路径。">
+      <code class="nm">test_narration.py</code><span class="ln">59</span>
+      <span class="pz">微课旁白：切句与降级路径。</span></div><div class="row" data-s="backend/tests/test_opening_preset.py 开场白走场景预设，不依赖模型。">
+      <code class="nm">test_opening_preset.py</code><span class="ln">33</span>
+      <span class="pz">开场白走场景预设，不依赖模型。</span></div><div class="row" data-s="backend/tests/test_password_reset.py 忘记密码链路：邮件链接重置、单次使用、过期与工单回退。">
+      <code class="nm">test_password_reset.py</code><span class="ln">148</span>
+      <span class="pz">忘记密码链路：邮件链接重置、单次使用、过期与工单回退。</span></div><div class="row" data-s="backend/tests/test_plan_generation.py 测试用例：test_llm_generates_valid_personalized_lesson">
+      <code class="nm">test_plan_generation.py</code><span class="ln">44</span>
+      <span class="pz">测试用例：test_llm_generates_valid_personalized_lesson</span></div><div class="row" data-s="backend/tests/test_plan_numbering.py 计划编号、累积与降级仍生成计划（走兜底分支）的回归测试。">
+      <code class="nm">test_plan_numbering.py</code><span class="ln">157</span>
+      <span class="pz">计划编号、累积与降级仍生成计划（走兜底分支）的回归测试。</span></div><div class="row" data-s="backend/tests/test_plan_when_degraded.py 降级（模型不可用）时仍必须产出训练计划：守护「能力提升」主线不断。">
+      <code class="nm">test_plan_when_degraded.py</code><span class="ln">121</span>
+      <span class="pz">降级（模型不可用）时仍必须产出训练计划：守护「能力提升」主线不断。</span></div><div class="row" data-s="backend/tests/test_product_upgrade.py 测试用例：test_new_user_can_rewrite_without_scene">
+      <code class="nm">test_product_upgrade.py</code><span class="ln">119</span>
+      <span class="pz">测试用例：test_new_user_can_rewrite_without_scene</span></div><div class="row" data-s="backend/tests/test_rate_limit.py 测试用例：test_memory_rate_limiter_rejects_after_limit">
+      <code class="nm">test_rate_limit.py</code><span class="ln">122</span>
+      <span class="pz">测试用例：test_memory_rate_limiter_rejects_after_limit</span></div><div class="row" data-s="backend/tests/test_recording_auth.py 回放签名与鉴权的测试。">
+      <code class="nm">test_recording_auth.py</code><span class="ln">60</span>
+      <span class="pz">回放签名与鉴权的测试。</span></div><div class="row" data-s="backend/tests/test_recordings_cleanup.py 录制保留策略的单元测试。">
+      <code class="nm">test_recordings_cleanup.py</code><span class="ln">116</span>
+      <span class="pz">录制保留策略的单元测试。</span></div><div class="row" data-s="backend/tests/test_recordings.py 录制文件留存与回放地址的单元测试。">
+      <code class="nm">test_recordings.py</code><span class="ln">50</span>
+      <span class="pz">录制文件留存与回放地址的单元测试。</span></div><div class="row" data-s="backend/tests/test_repeat_nervous.py 再说一遍与安抚：不推进轮次，安抚写进提示词。">
+      <code class="nm">test_repeat_nervous.py</code><span class="ln">105</span>
+      <span class="pz">再说一遍与安抚：不推进轮次，安抚写进提示词。</span></div><div class="row" data-s="backend/tests/test_research_materials.py only synthetic fixtures; these tests are not participant experiment results.">
+      <code class="nm">test_research_materials.py</code><span class="ln">155</span>
+      <span class="pz">Only synthetic fixtures; these tests are not participant experiment results.</span></div><div class="row" data-s="backend/tests/test_resume_interview.py 测试用例：resume_record">
+      <code class="nm">test_resume_interview.py</code><span class="ln">108</span>
+      <span class="pz">测试用例：resume_record</span></div><div class="row" data-s="backend/tests/test_rewrite_features.py 测试用例：test_flagged_message_returns_targeted_rewrite">
+      <code class="nm">test_rewrite_features.py</code><span class="ln">113</span>
+      <span class="pz">测试用例：test_flagged_message_returns_targeted_rewrite</span></div><div class="row" data-s="backend/tests/test_scene_bank.py 题库导出/导入格式的测试。">
+      <code class="nm">test_scene_bank.py</code><span class="ln">58</span>
+      <span class="pz">题库导出/导入格式的测试。</span></div><div class="row" data-s="backend/tests/test_scene_catalog.py 测试用例：test_seed_catalog_covers_every_visible_category">
+      <code class="nm">test_scene_catalog.py</code><span class="ln">63</span>
+      <span class="pz">测试用例：test_seed_catalog_covers_every_visible_category</span></div><div class="row" data-s="backend/tests/test_scene_copy.py 复制内置场景：可编辑、题目保留、他人私有场景不可复制。">
+      <code class="nm">test_scene_copy.py</code><span class="ln">77</span>
+      <span class="pz">复制内置场景：可编辑、题目保留、他人私有场景不可复制。</span></div><div class="row" data-s="backend/tests/test_scene_draft.py 从 jd 起草场景：模型输出清洗、降级兜底、长度校验。">
+      <code class="nm">test_scene_draft.py</code><span class="ln">153</span>
+      <span class="pz">从 JD 起草场景：模型输出清洗、降级兜底、长度校验。</span></div><div class="row" data-s="backend/tests/test_scene_fit.py 场景维度匹配的单元测试。">
+      <code class="nm">test_scene_fit.py</code><span class="ln">41</span>
+      <span class="pz">场景维度匹配的单元测试。</span></div><div class="row" data-s="backend/tests/test_scene_generation.py 场景批量生成的校验逻辑测试（不调用模型）。">
+      <code class="nm">test_scene_generation.py</code><span class="ln">87</span>
+      <span class="pz">场景批量生成的校验逻辑测试（不调用模型）。</span></div><div class="row" data-s="backend/tests/test_scene_scope_paths.py 场景归属校验在话术 / 语音 / 视频三个入口保持一致：他人私密场景一律 404。">
+      <code class="nm">test_scene_scope_paths.py</code><span class="ln">115</span>
+      <span class="pz">场景归属校验在话术 / 语音 / 视频三个入口保持一致：他人私密场景一律 404。</span></div><div class="row" data-s="backend/tests/test_scene_visibility.py 场景详情越权（idor）：他人私密场景一律 404，public 仍对所有人可见。">
+      <code class="nm">test_scene_visibility.py</code><span class="ln">79</span>
+      <span class="pz">场景详情越权（IDOR）：他人私密场景一律 404，public 仍对所有人可见。</span></div><div class="row" data-s="backend/tests/test_scoring_standard.py 测试用例：test_new_attempt_freezes_actual_scoring_prompt_and_comparison_version">
+      <code class="nm">test_scoring_standard.py</code><span class="ln">28</span>
+      <span class="pz">测试用例：test_new_attempt_freezes_actual_scoring_prompt_and_comparison_version</span></div><div class="row" data-s="backend/tests/test_scoring.py 测试用例：test_fallback_returns_four_bounded_dimensions">
+      <code class="nm">test_scoring.py</code><span class="ln">20</span>
+      <span class="pz">测试用例：test_fallback_returns_four_bounded_dimensions</span></div><div class="row" data-s="backend/tests/test_script_versions.py 测试用例：test_script_versions_preserve_highlights_favorites_and_ownership">
+      <code class="nm">test_script_versions.py</code><span class="ln">38</span>
+      <span class="pz">测试用例：test_script_versions_preserve_highlights_favorites_and_ownership</span></div><div class="row" data-s="backend/tests/test_scripts_upgrade.py 话术优化：维度映射、试听及收藏操作的测试。">
+      <code class="nm">test_scripts_upgrade.py</code><span class="ln">148</span>
+      <span class="pz">话术优化：维度映射、试听及收藏操作的测试。</span></div><div class="row" data-s="backend/tests/test_session_depth.py 追问强度：会写进会话并体现在面试官提示里。">
+      <code class="nm">test_session_depth.py</code><span class="ln">71</span>
+      <span class="pz">追问强度：会写进会话并体现在面试官提示里。</span></div><div class="row" data-s="backend/tests/test_session_language.py 中文限定：接口拒绝英文，历史状态不再切换英文提示。">
+      <code class="nm">test_session_language.py</code><span class="ln">64</span>
+      <span class="pz">中文限定：接口拒绝英文，历史状态不再切换英文提示。</span></div><div class="row" data-s="backend/tests/test_session_recording_cleanup.py 删除训练会话时同步清理录像文件。">
+      <code class="nm">test_session_recording_cleanup.py</code><span class="ln">58</span>
+      <span class="pz">删除训练会话时同步清理录像文件。</span></div><div class="row" data-s="backend/tests/test_streaming_concurrency.py 测试用例：test_streaming_auth_does_not_exhaust_database_pool">
+      <code class="nm">test_streaming_concurrency.py</code><span class="ln">53</span>
+      <span class="pz">测试用例：test_streaming_auth_does_not_exhaust_database_pool</span></div><div class="row" data-s="backend/tests/test_training_archive.py 测试用例：test_finished_session_archive_restore_and_replay">
+      <code class="nm">test_training_archive.py</code><span class="ln">34</span>
+      <span class="pz">测试用例：test_finished_session_archive_restore_and_replay</span></div><div class="row" data-s="backend/tests/test_training_comparison.py 两次训练对比：同场景比四维与逐轮，不同场景只比通用指标。">
+      <code class="nm">test_training_comparison.py</code><span class="ln">117</span>
+      <span class="pz">两次训练对比：同场景比四维与逐轮，不同场景只比通用指标。</span></div><div class="row" data-s="backend/tests/test_training_delete.py 测试用例：seed_related_data">
+      <code class="nm">test_training_delete.py</code><span class="ln">96</span>
+      <span class="pz">测试用例：seed_related_data</span></div><div class="row" data-s="backend/tests/test_training_depth.py 测试用例：prepare">
+      <code class="nm">test_training_depth.py</code><span class="ln">39</span>
+      <span class="pz">测试用例：prepare</span></div><div class="row" data-s="backend/tests/test_training_turn_closure.py 测试用例：test_early_finish_waits_for_the_current_answer_and_does_not_ask_again">
+      <code class="nm">test_training_turn_closure.py</code><span class="ln">37</span>
+      <span class="pz">测试用例：test_early_finish_waits_for_the_current_answer_and_does_not_ask_again</span></div><div class="row" data-s="backend/tests/test_upgrades.py 措辞升级的规则兜底与校验测试。">
+      <code class="nm">test_upgrades.py</code><span class="ln">26</span>
+      <span class="pz">措辞升级的规则兜底与校验测试。</span></div><div class="row" data-s="backend/tests/test_video_metrics.py 镜头分析的可重复性与预热测试（不需要真实人脸）。">
+      <code class="nm">test_video_metrics.py</code><span class="ln">19</span>
+      <span class="pz">镜头分析的可重复性与预热测试（不需要真实人脸）。</span></div><div class="row" data-s="backend/tests/test_video_room.py 实时视频房间：录像与镜头指标走 video 渠道，并与语音会话共用评分链路。">
+      <code class="nm">test_video_room.py</code><span class="ln">71</span>
+      <span class="pz">实时视频房间：录像与镜头指标走 VIDEO 渠道，并与语音会话共用评分链路。</span></div><div class="row" data-s="backend/tests/test_voice_segments_split.py 按题切段：真实 ffmpeg 切出可播放片段。">
+      <code class="nm">test_voice_segments_split.py</code><span class="ln">50</span>
+      <span class="pz">按题切段：真实 ffmpeg 切出可播放片段。</span></div><div class="row" data-s="backend/tests/test_voice_session.py 语音会话落库、引擎标记与旧文案兼容的测试。">
+      <code class="nm">test_voice_session.py</code><span class="ln">78</span>
+      <span class="pz">语音会话落库、引擎标记与旧文案兼容的测试。</span></div><div class="row" data-s="backend/tests/test_voice_turn_marks.py 实时视频录制的按题时间窗。">
+      <code class="nm">test_voice_turn_marks.py</code><span class="ln">23</span>
+      <span class="pz">实时视频录制的按题时间窗。</span></div><div class="row" data-s="backend/tests/test_voice_video_degrade.py 录像上传的降级行为：镜头指标失败不能拖垮整场报告。">
+      <code class="nm">test_voice_video_degrade.py</code><span class="ln">30</span>
+      <span class="pz">录像上传的降级行为：镜头指标失败不能拖垮整场报告。</span></div><div class="row" data-s="backend/tests/test_voice_ws_auth.py 语音 websocket 票据鉴权：无票/失效票直接 4003，有效票才进入后续检查。">
+      <code class="nm">test_voice_ws_auth.py</code><span class="ln">106</span>
+      <span class="pz">语音 WebSocket 票据鉴权：无票/失效票直接 4003，有效票才进入后续检查。</span></div><div class="row" data-s="backend/tests/upgrade_e2e_server.py explicitly invoked offline browser-test server; never imported by the app.">
+      <code class="nm">upgrade_e2e_server.py</code><span class="ln">29</span>
+      <span class="pz">Explicitly invoked offline browser-test server; never imported by the app.</span></div></details><div class="row" data-s="backend/pyproject.toml 依赖与工具配置"><code class="nm">pyproject.toml</code><span class="ln">9</span><span class="pz">依赖与工具配置</span></div></section>
+<section id="frontend-src"><h2>前端源码<span class="cnt">106</span></h2><details class="dir" open><summary><span class="dname">assets/</span><span class="dc">2</span></summary><div class="row" data-s="frontend/src/assets/main.css 全局基础样式：排版、表单、按钮、布局变量">
+      <code class="nm">main.css</code><span class="ln">981</span>
+      <span class="pz">全局基础样式：排版、表单、按钮、布局变量</span></div><div class="row" data-s="frontend/src/assets/polish.css 视觉统一层：卡片、阴影、间距与细节打磨">
+      <code class="nm">polish.css</code><span class="ln">232</span>
+      <span class="pz">视觉统一层：卡片、阴影、间距与细节打磨</span></div></details><details class="dir" open><summary><span class="dname">components/</span><span class="dc">51</span></summary><details class="dir" open><summary><span class="dname">admin/</span><span class="dc">11</span></summary><div class="row" data-s="frontend/src/components/admin/admincoursespanel.vue 表单初始值：新增课程和关闭表单时都复用它，避免残留上一次编辑的内容">
+      <code class="nm">AdminCoursesPanel.vue</code><span class="ln">271</span>
+      <span class="pz">表单初始值：新增课程和关闭表单时都复用它，避免残留上一次编辑的内容</span></div><div class="row" data-s="frontend/src/components/admin/adminmetricspanel.vue 后端 get /admin/metrics 返回的指标结构：评分质量、任务执行、每日评分量三块">
+      <code class="nm">AdminMetricsPanel.vue</code><span class="ln">147</span>
+      <span class="pz">后端 GET /admin/metrics 返回的指标结构：评分质量、任务执行、每日评分量三块</span></div><div class="row" data-s="frontend/src/components/admin/adminscenespanel.vue 事件契约：save 提交表单（id 为 null 表示新建，父级据此走 post 或 patch），deactivate 请求停用（父级 delete /admin/scenes/:id）">
+      <code class="nm">AdminScenesPanel.vue</code><span class="ln">367</span>
+      <span class="pz">事件契约：save 提交表单（id 为 null 表示新建，父级据此走 POST 或 PATCH），deactivate 请求停用（父级 DELETE /admin/scenes/:id）</span></div><div class="row" data-s="frontend/src/components/admin/adminsessionspanel.vue 事件契约：export 交给父级下载 get /admin/reports/export，report 让父级请求该学员的能力报告">
+      <code class="nm">AdminSessionsPanel.vue</code><span class="ln">246</span>
+      <span class="pz">事件契约：export 交给父级下载 GET /admin/reports/export，report 让父级请求该学员的能力报告</span></div><div class="row" data-s="frontend/src/components/admin/admintaskspanel.vue 后端 get /admin/tasks?limit=20 返回的任务行结构；status 的取值由后端枚举决定，前端只做展示映射">
+      <code class="nm">AdminTasksPanel.vue</code><span class="ln">113</span>
+      <span class="pz">后端 GET /admin/tasks?limit=20 返回的任务行结构；status 的取值由后端枚举决定，前端只做展示映射</span></div><div class="row" data-s="frontend/src/components/admin/adminuserspanel.vue 事件契约：update 启用/停用（父级 patch /admin/users/:id），reset 重置密码，resolverequest/dismissrequest 处理学员自助重置申请">
+      <code class="nm">AdminUsersPanel.vue</code><span class="ln">96</span>
+      <span class="pz">事件契约：update 启用/停用（父级 PATCH /admin/users/:id），reset 重置密码，resolveRequest/dismissRequest 处理学员自助重置申请</span></div><div class="row" data-s="frontend/src/components/admin/learnerreportpanel.vue 后端 get /admin/learners/:id/report 的返回结构，父级取 data 后原样传入；dimensions 的键是英文维度名，中文标签见 labels">
+      <code class="nm">LearnerReportPanel.vue</code><span class="ln">170</span>
+      <span class="pz">后端 GET /admin/learners/:id/report 的返回结构，父级取 data 后原样传入；dimensions 的键是英文维度名，中文标签见 LABELS</span></div><div class="row" data-s="frontend/src/components/admin/minibarchart.vue 归一化基准：显式传 max 时用它（多张图对比时口径一致），否则取本图最大值；兜底 1 防止全 0 数据除零">
+      <code class="nm">MiniBarChart.vue</code><span class="ln">45</span>
+      <span class="pz">归一化基准：显式传 max 时用它（多张图对比时口径一致），否则取本图最大值；兜底 1 防止全 0 数据除零</span></div><div class="row" data-s="frontend/src/components/admin/minidonut.vue 占用比例，先钳到 0~1：后端偶发 total 为 0 或 value 溢出时也不会画出超过一圈的弧">
+      <code class="nm">MiniDonut.vue</code><span class="ln">44</span>
+      <span class="pz">占用比例，先钳到 0~1：后端偶发 total 为 0 或 value 溢出时也不会画出超过一圈的弧</span></div><div class="row" data-s="frontend/src/components/admin/minilinechart.vue viewbox 固定 480 宽、配合 preserveaspectratio=&quot;none&quot;：曲线按容器宽度拉伸，不留空白">
+      <code class="nm">MiniLineChart.vue</code><span class="ln">50</span>
+      <span class="pz">viewBox 固定 480 宽、配合 preserveAspectRatio=&quot;none&quot;：曲线按容器宽度拉伸，不留空白</span></div><div class="row" data-s="frontend/src/components/admin/questionrubriceditor.vue 受控子组件：null 表示这一题还没建考察标准（此时只显示「添加」按钮），index 只用于显示题号">
+      <code class="nm">QuestionRubricEditor.vue</code><span class="ln">49</span>
+      <span class="pz">受控子组件：null 表示这一题还没建考察标准（此时只显示「添加」按钮），index 只用于显示题号</span></div></details><details class="dir" open><summary><span class="dname">auth/</span><span class="dc">1</span></summary><div class="row" data-s="frontend/src/components/auth/authform.vue 组件状态：登录/注册模式、表单级校验错误、邮箱字段错误">
+      <code class="nm">AuthForm.vue</code><span class="ln">327</span>
+      <span class="pz">组件状态：登录/注册模式、表单级校验错误、邮箱字段错误</span></div></details><details class="dir" open><summary><span class="dname">courses/</span><span class="dc">1</span></summary><div class="row" data-s="frontend/src/components/courses/personalizedlesson.vue 入口：父级（计划页）传入计划、当前任务与提交中标记；本组件负责生成/播放微课并回报进度">
+      <code class="nm">PersonalizedLesson.vue</code><span class="ln">494</span>
+      <span class="pz">入口：父级（计划页）传入计划、当前任务与提交中标记；本组件负责生成/播放微课并回报进度</span></div></details><details class="dir" open><summary><span class="dname">dashboard/</span><span class="dc">8</span></summary><div class="row" data-s="frontend/src/components/dashboard/dashboardabilitypanel.vue 四个评分维度与中文标签的固定映射：顺序即雷达图和明细的展示顺序，key 与后端 scores 字段一一对应">
+      <code class="nm">DashboardAbilityPanel.vue</code><span class="ln">114</span>
+      <span class="pz">四个评分维度与中文标签的固定映射：顺序即雷达图和明细的展示顺序，key 与后端 Scores 字段一一对应</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboarddeliverypanel.vue 把后端 delivery 里的语音/镜头原始指标整理成展示行：缺字段直接跳过，避免出现“undefined 次”这类占位">
+      <code class="nm">DashboardDeliveryPanel.vue</code><span class="ln">35</span>
+      <span class="pz">把后端 delivery 里的语音/镜头原始指标整理成展示行：缺字段直接跳过，避免出现“undefined 次”这类占位</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardfilters.vue 父级传入四个筛选值、可选场景/参考训练列表与加载态；本组件不持有状态，只渲染并向上派发变更">
+      <code class="nm">DashboardFilters.vue</code><span class="ln">31</span>
+      <span class="pz">父级传入四个筛选值、可选场景/参考训练列表与加载态；本组件不持有状态，只渲染并向上派发变更</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardgrowthpanel.vue 当前提升重点：后端 weaknesses 已按失分程度排序，取第一项；没有弱点时按有无样本退化为“综合巩固”或“等待训练”">
+      <code class="nm">DashboardGrowthPanel.vue</code><span class="ln">45</span>
+      <span class="pz">当前提升重点：后端 weaknesses 已按失分程度排序，取第一项；没有弱点时按有无样本退化为“综合巩固”或“等待训练”</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardoverview.vue 训练概览：三张卡的数据全部来自 get /dashboard 返回的 overview 字段，本组件不发请求 --&gt;">
+      <code class="nm">DashboardOverview.vue</code><span class="ln">24</span>
+      <span class="pz">训练概览：三张卡的数据全部来自 GET /dashboard 返回的 overview 字段，本组件不发请求 --&gt;</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardscorefeature.vue 说明文案：有训练时间就拼成“最近一次训练 · 日期”，否则退回中性描述，避免渲染出空白日期">
+      <code class="nm">DashboardScoreFeature.vue</code><span class="ln">157</span>
+      <span class="pz">说明文案：有训练时间就拼成“最近一次训练 · 日期”，否则退回中性描述，避免渲染出空白日期</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardsummary.vue 训练总结：标题、结论文案、复盘摘录与下一步建议全部由后端生成（get /dashboard 的 summary），前端只排版 --&gt;">
+      <code class="nm">DashboardSummary.vue</code><span class="ln">38</span>
+      <span class="pz">训练总结：标题、结论文案、复盘摘录与下一步建议全部由后端生成（GET /dashboard 的 summary），前端只排版 --&gt;</span></div><div class="row" data-s="frontend/src/components/dashboard/dashboardtrendpanel.vue 同条件成绩趋势：points 直接复用报告模块的 scoretrend，compact 为看板内的紧凑样式 --&gt;">
+      <code class="nm">DashboardTrendPanel.vue</code><span class="ln">25</span>
+      <span class="pz">同条件成绩趋势：points 直接复用报告模块的 ScoreTrend，compact 为看板内的紧凑样式 --&gt;</span></div></details><details class="dir" open><summary><span class="dname">layout/</span><span class="dc">3</span></summary><div class="row" data-s="frontend/src/components/layout/appshell.vue 全局活跃训练场次（由 app.vue provide）：退出登录前必须先把它丢弃，否则后端会留下一个孤儿会话">
+      <code class="nm">AppShell.vue</code><span class="ln">301</span>
+      <span class="pz">全局活跃训练场次（由 App.vue provide）：退出登录前必须先把它丢弃，否则后端会留下一个孤儿会话</span></div><div class="row" data-s="frontend/src/components/layout/atmospherebackdrop.vue 纯装饰层：aria-hidden 让它完全退出无障碍树；整个组件不接收 props，样式变体由类名 is-app 写死 --&gt;">
+      <code class="nm">AtmosphereBackdrop.vue</code><span class="ln">88</span>
+      <span class="pz">纯装饰层：aria-hidden 让它完全退出无障碍树；整个组件不接收 props，样式变体由类名 is-app 写死 --&gt;</span></div><div class="row" data-s="frontend/src/components/layout/networkstatusbanner.vue 在线状态由父组件统一探测（navigator.online + 请求失败兜底）后传入，本组件只负责呈现，不发任何请求">
+      <code class="nm">NetworkStatusBanner.vue</code><span class="ln">52</span>
+      <span class="pz">在线状态由父组件统一探测（navigator.onLine + 请求失败兜底）后传入，本组件只负责呈现，不发任何请求</span></div></details><details class="dir" open><summary><span class="dname">media/</span><span class="dc">4</span></summary><div class="row" data-s="frontend/src/components/media/avatarpresenter.vue 本地形象占位组件（已下线，仅保留降级入口）">
+      <code class="nm">AvatarPresenter.vue</code><span class="ln">206</span>
+      <span class="pz">本地形象占位组件（已下线，仅保留降级入口）</span></div><div class="row" data-s="frontend/src/components/media/cartoonpresenter.vue 主体素材：375×396 毛绒小熊（public/avatars/cartoon/bear.png）。">
+      <code class="nm">CartoonPresenter.vue</code><span class="ln">490</span>
+      <span class="pz">主体素材：375×396 毛绒小熊（public/avatars/cartoon/bear.png）。</span></div><div class="row" data-s="frontend/src/components/media/permissiondialog.vue 两个出口：retry=用户说已改好要重新检测，close=先关掉提示；授权请求都由父组件发起">
+      <code class="nm">PermissionDialog.vue</code><span class="ln">140</span>
+      <span class="pz">两个出口：retry=用户说已改好要重新检测，close=先关掉提示；授权请求都由父组件发起</span></div><div class="row" data-s="frontend/src/components/media/simlipresenter.vue sdk 实例与音频旁路：tapped 是房间播放音轨的分析节点，tap 是只送口型不出声的出口">
+      <code class="nm">SimliPresenter.vue</code><span class="ln">390</span>
+      <span class="pz">SDK 实例与音频旁路：tapped 是房间播放音轨的分析节点，tap 是只送口型不出声的出口</span></div></details><details class="dir" open><summary><span class="dname">report/</span><span class="dc">8</span></summary><div class="row" data-s="frontend/src/components/report/animatednumber.vue 对外入口：value 是目标数字，duration 是补间时长（毫秒），父组件改这两个 prop 即触发动画">
+      <code class="nm">AnimatedNumber.vue</code><span class="ln">43</span>
+      <span class="pz">对外入口：value 是目标数字，duration 是补间时长（毫秒），父组件改这两个 prop 即触发动画</span></div><div class="row" data-s="frontend/src/components/report/evaluationquality.vue 入口：evaluation 为评分结果；pending 表示转写刚被改过；rescoring 表示重新评分请求进行中">
+      <code class="nm">EvaluationQuality.vue</code><span class="ln">52</span>
+      <span class="pz">入口：evaluation 为评分结果；pending 表示转写刚被改过；rescoring 表示重新评分请求进行中</span></div><div class="row" data-s="frontend/src/components/report/interviewevidencepanel.vue 入口：assessment 是后端聚合好的面试评估结果（新题迁移 + 能力矩阵 + 追问依据）">
+      <code class="nm">InterviewEvidencePanel.vue</code><span class="ln">58</span>
+      <span class="pz">入口：assessment 是后端聚合好的面试评估结果（新题迁移 + 能力矩阵 + 追问依据）</span></div><div class="row" data-s="frontend/src/components/report/reportselfreview.vue 入口：session 提供渠道与已保存的自评，rounds 提供题号与题干，均由报告页传入">
+      <code class="nm">ReportSelfReview.vue</code><span class="ln">103</span>
+      <span class="pz">入口：session 提供渠道与已保存的自评，rounds 提供题号与题干，均由报告页传入</span></div><div class="row" data-s="frontend/src/components/report/scoreevidencepanel.vue 入口：evaluation 是整场评分结果，含四维分数与通过核对的原话证据">
+      <code class="nm">ScoreEvidencePanel.vue</code><span class="ln">140</span>
+      <span class="pz">入口：evaluation 是整场评分结果，含四维分数与通过核对的原话证据</span></div><div class="row" data-s="frontend/src/components/report/scoreradar.vue 入口：scores 为本次四维分，previous 为上次四维分（可为空），quiet 为紧凑模式（半径缩小一档）">
+      <code class="nm">ScoreRadar.vue</code><span class="ln">196</span>
+      <span class="pz">入口：scores 为本次四维分，previous 为上次四维分（可为空），quiet 为紧凑模式（半径缩小一档）</span></div><div class="row" data-s="frontend/src/components/report/scoretrend.vue 入口：points 为按时间升序的历史点（日期 / 综合分 / 四维），compact 控制高度，label 用作无障碍标题">
+      <code class="nm">ScoreTrend.vue</code><span class="ln">191</span>
+      <span class="pz">入口：points 为按时间升序的历史点（日期 / 综合分 / 四维），compact 控制高度，label 用作无障碍标题</span></div><div class="row" data-s="frontend/src/components/report/trainingcomparison.vue 单场训练快照：本次与上次共用同一结构，均由后端对比接口给出">
+      <code class="nm">TrainingComparison.vue</code><span class="ln">373</span>
+      <span class="pz">单场训练快照：本次与上次共用同一结构，均由后端对比接口给出</span></div></details><details class="dir" open><summary><span class="dname">scenes/</span><span class="dc">4</span></summary><div class="row" data-s="frontend/src/components/scenes/interviewstartdialog.vue 入口：父级传入场景、练习方式以及忙碌/错误状态；本组件只负责收集开场所需信息">
+      <code class="nm">InterviewStartDialog.vue</code><span class="ln">125</span>
+      <span class="pz">入口：父级传入场景、练习方式以及忙碌/错误状态；本组件只负责收集开场所需信息</span></div><div class="row" data-s="frontend/src/components/scenes/myscenespanel.vue 入口：列表里选练习方式时把场景与模式交回父级，由父级跳到训练页">
+      <code class="nm">MyScenesPanel.vue</code><span class="ln">441</span>
+      <span class="pz">入口：列表里选练习方式时把场景与模式交回父级，由父级跳到训练页</span></div><div class="row" data-s="frontend/src/components/scenes/scenecard.vue 入口：卡片只渲染一个场景，所有交互都通过事件交回列表页处理">
+      <code class="nm">SceneCard.vue</code><span class="ln">63</span>
+      <span class="pz">入口：卡片只渲染一个场景，所有交互都通过事件交回列表页处理</span></div><div class="row" data-s="frontend/src/components/scenes/scriptversioncard.vue 入口：父级传入版本数据与各种加载标记；卡片自己不发请求，动作全部靠事件">
+      <code class="nm">ScriptVersionCard.vue</code><span class="ln">88</span>
+      <span class="pz">入口：父级传入版本数据与各种加载标记；卡片自己不发请求，动作全部靠事件</span></div></details><details class="dir" open><summary><span class="dname">training/</span><span class="dc">9</span></summary><div class="row" data-s="frontend/src/components/training/deletetrainingdialog.vue 用原生 &lt;dialog&gt; + showmodal()：自带焦点陷阱、esc 语义和 ::backdrop，">
+      <code class="nm">DeleteTrainingDialog.vue</code><span class="ln">63</span>
+      <span class="pz">用原生 &lt;dialog&gt; + showModal()：自带焦点陷阱、Esc 语义和 ::backdrop，</span></div><div class="row" data-s="frontend/src/components/training/dialoguepanel.vue 文本/语音两种模式共用的对话面板：">
+      <code class="nm">DialoguePanel.vue</code><span class="ln">440</span>
+      <span class="pz">文本/语音两种模式共用的对话面板：</span></div><div class="row" data-s="frontend/src/components/training/expressionpreview.vue 把整段文字按命中区间切成「普通段 + 高亮段」交替的数组，模板里直接顺序渲染即可。">
+      <code class="nm">ExpressionPreview.vue</code><span class="ln">42</span>
+      <span class="pz">把整段文字按命中区间切成「普通段 + 高亮段」交替的数组，模板里直接顺序渲染即可。</span></div><div class="row" data-s="frontend/src/components/training/liveinterviewroom.vue 语音/视频面试室：整条实时链路的宿主。">
+      <code class="nm">LiveInterviewRoom.vue</code><span class="ln">1215</span>
+      <span class="pz">语音/视频面试室：整条实时链路的宿主。</span></div><div class="row" data-s="frontend/src/components/training/markdowntext.vue html:false 让 markdown-it 不解析内联 html，linkify:false 避免把任意 url 自动变成链接，">
+      <code class="nm">MarkdownText.vue</code><span class="ln">38</span>
+      <span class="pz">html:false 让 markdown-it 不解析内联 HTML，linkify:false 避免把任意 URL 自动变成链接，</span></div><div class="row" data-s="frontend/src/components/training/plancomparison.vue 纯展示组件，不请求接口：comparison 由后端随训练计划一起下发（trainingplan.comparison），">
+      <code class="nm">PlanComparison.vue</code><span class="ln">20</span>
+      <span class="pz">纯展示组件，不请求接口：comparison 由后端随训练计划一起下发（TrainingPlan.comparison），</span></div><div class="row" data-s="frontend/src/components/training/planrewrite.vue 计划里的「重答一题」表单：suggestions 是后端给出的逐轮改写建议（只用于提示），">
+      <code class="nm">PlanRewrite.vue</code><span class="ln">24</span>
+      <span class="pz">计划里的「重答一题」表单：suggestions 是后端给出的逐轮改写建议（只用于提示），</span></div><div class="row" data-s="frontend/src/components/training/transferassessmentpanel.vue 迁移结果枚举的中文名；后端可能回未知值，模板里用 ?? '查看本次报告' 兜底。">
+      <code class="nm">TransferAssessmentPanel.vue</code><span class="ln">43</span>
+      <span class="pz">迁移结果枚举的中文名；后端可能回未知值，模板里用 ?? '查看本次报告' 兜底。</span></div><div class="row" data-s="frontend/src/components/training/voicecomposer.vue 语音模式（channel=voice）的回答输入区：麦克风 -&gt; 浏览器语音识别 -&gt; 可编辑文字 -&gt; 发送。">
+      <code class="nm">VoiceComposer.vue</code><span class="ln">137</span>
+      <span class="pz">语音模式（channel=VOICE）的回答输入区：麦克风 -&gt; 浏览器语音识别 -&gt; 可编辑文字 -&gt; 发送。</span></div></details><details class="dir" open><summary><span class="dname">ui/</span><span class="dc">2</span></summary><div class="row" data-s="frontend/src/components/ui/emptystate.vue 组件契约：title/description 是纯文案；传 steps 时切换为带编号的两栏「引导态」，actionlabel + actionto 渲染站内跳转按钮">
+      <code class="nm">EmptyState.vue</code><span class="ln">105</span>
+      <span class="pz">组件契约：title/description 是纯文案；传 steps 时切换为带编号的两栏「引导态」，actionLabel + actionTo 渲染站内跳转按钮</span></div><div class="row" data-s="frontend/src/components/ui/selectfield.vue 受控下拉：组件不持有选中态，只读 modelvalue、只回抛 update:modelvalue，写不写由父组件的 v-model 决定">
+      <code class="nm">SelectField.vue</code><span class="ln">140</span>
+      <span class="pz">受控下拉：组件不持有选中态，只读 modelValue、只回抛 update:modelValue，写不写由父组件的 v-model 决定</span></div></details></details><details class="dir" open><summary><span class="dname">composables/</span><span class="dc">15</span></summary><div class="row" data-s="frontend/src/composables/useauth.ts 模块级单例状态（不在 useauth 内部创建）：app、路由守卫、各个页面调用 useauth() 必须看到同一份登录态，">
+      <code class="nm">useAuth.ts</code><span class="ln">114</span>
+      <span class="pz">模块级单例状态（不在 useAuth 内部创建）：App、路由守卫、各个页面调用 useAuth() 必须看到同一份登录态，</span></div><div class="row" data-s="frontend/src/composables/usebrowserspeech.ts 当前这一轮识别实例，同一时间只允许存在一个。">
+      <code class="nm">useBrowserSpeech.ts</code><span class="ln">163</span>
+      <span class="pz">当前这一轮识别实例，同一时间只允许存在一个。</span></div><div class="row" data-s="frontend/src/composables/usecourselearning.ts 课程任务从计划里按 actiontype 捞出，页面只关心这一条。">
+      <code class="nm">useCourseLearning.ts</code><span class="ln">89</span>
+      <span class="pz">课程任务从计划里按 actionType 捞出，页面只关心这一条。</span></div><div class="row" data-s="frontend/src/composables/usedashboard.ts 筛选条件既是查询入参也是加载触发点，改一次就重新拉一次。">
+      <code class="nm">useDashboard.ts</code><span class="ln">51</span>
+      <span class="pz">筛选条件既是查询入参也是加载触发点，改一次就重新拉一次。</span></div><div class="row" data-s="frontend/src/composables/useinterviewexit.ts 训练会话的「离开即作废」闸门：只要用户不是明确结束训练，离开页面就要把后端场次 discard 掉，">
+      <code class="nm">useInterviewExit.ts</code><span class="ln">83</span>
+      <span class="pz">训练会话的「离开即作废」闸门：只要用户不是明确结束训练，离开页面就要把后端场次 discard 掉，</span></div><div class="row" data-s="frontend/src/composables/useinterviewplayback.ts * 数字人自己出声（回流带音轨）时为真：本地 tts 只送不播，否则两路声音差约一秒。 */">
+      <code class="nm">useInterviewPlayback.ts</code><span class="ln">245</span>
+      <span class="pz">* 数字人自己出声（回流带音轨）时为真：本地 TTS 只送不播，否则两路声音差约一秒。 */</span></div><div class="row" data-s="frontend/src/composables/useinterviewrecording.ts 录音/录像的唯一出口：只负责把 mediastream 采成 blob，不判断会话状态、也不上传。">
+      <code class="nm">useInterviewRecording.ts</code><span class="ln">45</span>
+      <span class="pz">录音/录像的唯一出口：只负责把 MediaStream 采成 Blob，不判断会话状态、也不上传。</span></div><div class="row" data-s="frontend/src/composables/useinterviewsubmission.ts 一次提交的全部输入：turns 是前端本地对话快照，startms/endms 是每轮在录音里的时间片，">
+      <code class="nm">useInterviewSubmission.ts</code><span class="ln">55</span>
+      <span class="pz">一次提交的全部输入：turns 是前端本地对话快照，startMs/endMs 是每轮在录音里的时间片，</span></div><div class="row" data-s="frontend/src/composables/usenetworkstatus.ts 初值直接读浏览器的当前联网状态，避免首屏误报离线。">
+      <code class="nm">useNetworkStatus.ts</code><span class="ln">31</span>
+      <span class="pz">初值直接读浏览器的当前联网状态，避免首屏误报离线。</span></div><div class="row" data-s="frontend/src/composables/usescenefilters.ts 场景列表的多级筛选：行业 → 岗位 → 面试阶段 → 难度逐级串联。">
+      <code class="nm">useSceneFilters.ts</code><span class="ln">100</span>
+      <span class="pz">场景列表的多级筛选：行业 → 岗位 → 面试阶段 → 难度逐级串联。</span></div><div class="row" data-s="frontend/src/composables/usescriptpreview.ts 当前音频元素与在途请求的取消句柄，卸载时要一并清理。">
+      <code class="nm">useScriptPreview.ts</code><span class="ln">66</span>
+      <span class="pz">当前音频元素与在途请求的取消句柄，卸载时要一并清理。</span></div><div class="row" data-s="frontend/src/composables/usetheme.ts 主题是模块级单例：初值取 html 上的 data-theme，保证首屏不闪。">
+      <code class="nm">useTheme.ts</code><span class="ln">76</span>
+      <span class="pz">主题是模块级单例：初值取 html 上的 data-theme，保证首屏不闪。</span></div><div class="row" data-s="frontend/src/composables/usetrainingplan.ts 拉取计划详情，用返回结果整体替换本地状态。">
+      <code class="nm">useTrainingPlan.ts</code><span class="ln">55</span>
+      <span class="pz">拉取计划详情，用返回结果整体替换本地状态。</span></div><div class="row" data-s="frontend/src/composables/usetrainingreport.ts 报告页的数据入口：一次加载同时取「评分」(get /evaluations/{sessionid}) 与「原始会话」(get /training-sessions/{sessionid})。">
+      <code class="nm">useTrainingReport.ts</code><span class="ln">41</span>
+      <span class="pz">报告页的数据入口：一次加载同时取「评分」(GET /evaluations/{sessionId}) 与「原始会话」(GET /training-sessions/{sessionId})。</span></div><div class="row" data-s="frontend/src/composables/usetrainingsession.ts 文本训练页的状态机：加载会话、逐轮发消息、结束出报告、重开一场。">
+      <code class="nm">useTrainingSession.ts</code><span class="ln">116</span>
+      <span class="pz">文本训练页的状态机：加载会话、逐轮发消息、结束出报告、重开一场。</span></div></details><details class="dir" open><summary><span class="dname">lib/</span><span class="dc">14</span></summary><details class="dir" open><summary><span class="dname">contracts/</span><span class="dc">2</span></summary><div class="row" data-s="frontend/src/lib/contracts/interviewassessment.ts 单场面试的评估结果：专业矩阵、证据链与迁移结果">
+      <code class="nm">interviewAssessment.ts</code><span class="ln">34</span>
+      <span class="pz">单场面试的评估结果：专业矩阵、证据链与迁移结果</span></div><div class="row" data-s="frontend/src/lib/contracts/trainingmetadata.ts * saved observations are sparse: a prepared/text attempt has no audio metrics. */">
+      <code class="nm">trainingMetadata.ts</code><span class="ln">39</span>
+      <span class="pz">* Saved observations are sparse: a prepared/text attempt has no audio metrics. */</span></div></details><div class="row" data-s="frontend/src/lib/activetrainingattempt.ts 从当前路由解析训练尝试 id：训练页取路径参数，语音/视频页取查询参数 sessionid。">
+      <code class="nm">activeTrainingAttempt.ts</code><span class="ln">37</span>
+      <span class="pz">从当前路由解析训练尝试 id：训练页取路径参数，语音/视频页取查询参数 sessionId。</span></div><div class="row" data-s="frontend/src/lib/answerturns.ts * prefer the server's canonical projection; fallback supports older servers/mocks. */">
+      <code class="nm">answerTurns.ts</code><span class="ln">27</span>
+      <span class="pz">* Prefer the server's canonical projection; fallback supports older servers/mocks. */</span></div><div class="row" data-s="frontend/src/lib/api.ts 全站统一的 http 出口：baseurl、鉴权头注入、401 自动续期、错误文案都在这里集中处理，">
+      <code class="nm">api.ts</code><span class="ln">113</span>
+      <span class="pz">全站统一的 HTTP 出口：baseURL、鉴权头注入、401 自动续期、错误文案都在这里集中处理，</span></div><div class="row" data-s="frontend/src/lib/dashboard.ts 渠道的中文展示标签">
+      <code class="nm">dashboard.ts</code><span class="ln">54</span>
+      <span class="pz">渠道的中文展示标签</span></div><div class="row" data-s="frontend/src/lib/diff.ts 一段差异片段：相同、新增或删除">
+      <code class="nm">diff.ts</code><span class="ln">97</span>
+      <span class="pz">一段差异片段：相同、新增或删除</span></div><div class="row" data-s="frontend/src/lib/errorreporting.ts * 前端错误上报：白屏、未捕获异常、promise 拒绝都留下信号。 */">
+      <code class="nm">errorReporting.ts</code><span class="ln">72</span>
+      <span class="pz">* 前端错误上报：白屏、未捕获异常、Promise 拒绝都留下信号。 */</span></div><div class="row" data-s="frontend/src/lib/expressionwarnings.ts 命中的表达风险：类别、原短语与字符区间">
+      <code class="nm">expressionWarnings.ts</code><span class="ln">37</span>
+      <span class="pz">命中的表达风险：类别、原短语与字符区间</span></div><div class="row" data-s="frontend/src/lib/planactions.ts 计划任务主按钮的文案">
+      <code class="nm">planActions.ts</code><span class="ln">66</span>
+      <span class="pz">计划任务主按钮的文案</span></div><div class="row" data-s="frontend/src/lib/questionrubric.ts 校验并规范化外部传入的考察标准，非法数据直接抛错">
+      <code class="nm">questionRubric.ts</code><span class="ln">25</span>
+      <span class="pz">校验并规范化外部传入的考察标准，非法数据直接抛错</span></div><div class="row" data-s="frontend/src/lib/scenetaxonomy.ts 场景分类的规范枚举，第一项表示全部场景">
+      <code class="nm">sceneTaxonomy.ts</code><span class="ln">46</span>
+      <span class="pz">场景分类的规范枚举，第一项表示全部场景</span></div><div class="row" data-s="frontend/src/lib/scriptpresentation.ts 话术的展示基调，用于前端配色">
+      <code class="nm">scriptPresentation.ts</code><span class="ln">36</span>
+      <span class="pz">话术的展示基调，用于前端配色</span></div><div class="row" data-s="frontend/src/lib/types.ts 后端统一响应包装：业务数据在 data 里，meta 只带时间戳（用于排查缓存与时钟问题）。">
+      <code class="nm">types.ts</code><span class="ln">422</span>
+      <span class="pz">后端统一响应包装：业务数据在 data 里，meta 只带时间戳（用于排查缓存与时钟问题）。</span></div></details><details class="dir" open><summary><span class="dname">views/</span><span class="dc">20</span></summary><div class="row" data-s="frontend/src/views/adminview.vue get /admin/overview：账号、场景、微课、会话的计数与平均分">
+      <code class="nm">AdminView.vue</code><span class="ln">423</span>
+      <span class="pz">GET /admin/overview：账号、场景、微课、会话的计数与平均分</span></div><div class="row" data-s="frontend/src/views/dashboardview.vue 读取当前登录用户，用来判断是否还需要展示邮箱验证横幅">
+      <code class="nm">DashboardView.vue</code><span class="ln">64</span>
+      <span class="pz">读取当前登录用户，用来判断是否还需要展示邮箱验证横幅</span></div><div class="row" data-s="frontend/src/views/favoritesview.vue 拉取当前用户的收藏场景；loading/error 一并复位，便于错误态里的&quot;重试&quot;复用">
+      <code class="nm">FavoritesView.vue</code><span class="ln">93</span>
+      <span class="pz">拉取当前用户的收藏场景；loading/error 一并复位，便于错误态里的&quot;重试&quot;复用</span></div><div class="row" data-s="frontend/src/views/learnerreportview.vue get /admin/learners/:id/report 的返回结构：学员信息 + 计数 + 四维均分 + 逐轮趋势">
+      <code class="nm">LearnerReportView.vue</code><span class="ln">290</span>
+      <span class="pz">GET /admin/learners/:id/report 的返回结构：学员信息 + 计数 + 四维均分 + 逐轮趋势</span></div><div class="row" data-s="frontend/src/views/legacylessonview.vue 课程学习状态（计划、当前课程任务、提交标记）由组合式函数统一持有，页面只做装配">
+      <code class="nm">LegacyLessonView.vue</code><span class="ln">28</span>
+      <span class="pz">课程学习状态（计划、当前课程任务、提交标记）由组合式函数统一持有，页面只做装配</span></div><div class="row" data-s="frontend/src/views/loginview.vue 登录/注册失败文案，透传给 authform 展示">
+      <code class="nm">LoginView.vue</code><span class="ln">205</span>
+      <span class="pz">登录/注册失败文案，透传给 AuthForm 展示</span></div><div class="row" data-s="frontend/src/views/privacyview.vue 公开页面：未登录可访问，主题跟随用户设置，不复用登录页的固定深色。">
+      <code class="nm">PrivacyView.vue</code><span class="ln">142</span>
+      <span class="pz">公开页面：未登录可访问，主题跟随用户设置，不复用登录页的固定深色。</span></div><div class="row" data-s="frontend/src/views/profileview.vue 资料表单草稿：从当前用户初始化，编辑期不回写 auth，方便用 dirty 判断有无改动">
+      <code class="nm">ProfileView.vue</code><span class="ln">565</span>
+      <span class="pz">资料表单草稿：从当前用户初始化，编辑期不回写 auth，方便用 dirty 判断有无改动</span></div><div class="row" data-s="frontend/src/views/reportview.vue 训练报告页：路由参数 /report/:id 里的 id 就是训练会话 id。">
+      <code class="nm">ReportView.vue</code><span class="ln">962</span>
+      <span class="pz">训练报告页：路由参数 /report/:id 里的 id 就是训练会话 id。</span></div><div class="row" data-s="frontend/src/views/resetpasswordview.vue 重置令牌来自邮件链接的 query；非字符串一律当空串，后续交给 ready 判定">
+      <code class="nm">ResetPasswordView.vue</code><span class="ln">103</span>
+      <span class="pz">重置令牌来自邮件链接的 query；非字符串一律当空串，后续交给 ready 判定</span></div><div class="row" data-s="frontend/src/views/savedscriptsview.vue 试听逻辑抽到 usescriptpreview：previewingid/playingid 表示&quot;正在生成音频/正在播放&quot;的那一条，回调把失败信息落到本页错误条">
+      <code class="nm">SavedScriptsView.vue</code><span class="ln">165</span>
+      <span class="pz">试听逻辑抽到 useScriptPreview：previewingId/playingId 表示&quot;正在生成音频/正在播放&quot;的那一条，回调把失败信息落到本页错误条</span></div><div class="row" data-s="frontend/src/views/scenesview.vue 场景选择页：拉全部公共场景（一次取 100 条，筛选在前端做，见 usescenefilters），">
+      <code class="nm">ScenesView.vue</code><span class="ln">308</span>
+      <span class="pz">场景选择页：拉全部公共场景（一次取 100 条，筛选在前端做，见 useSceneFilters），</span></div><div class="row" data-s="frontend/src/views/scriptstudioview.vue 一次生成的结果：三种风格版本 + 教练点评；degraded 表示模型不可用、由模板兜底生成">
+      <code class="nm">ScriptStudioView.vue</code><span class="ln">434</span>
+      <span class="pz">一次生成的结果：三种风格版本 + 教练点评；degraded 表示模型不可用、由模板兜底生成</span></div><div class="row" data-s="frontend/src/views/traininghistoryview.vue get /training-sessions 列表项结构：场景、状态、渠道、录音地址与评分状态">
+      <code class="nm">TrainingHistoryView.vue</code><span class="ln">381</span>
+      <span class="pz">GET /training-sessions 列表项结构：场景、状态、渠道、录音地址与评分状态</span></div><div class="row" data-s="frontend/src/views/trainingplansview.vue 按计划状态分组：active 进当前区，completed/archived 进历史区">
+      <code class="nm">TrainingPlansView.vue</code><span class="ln">163</span>
+      <span class="pz">按计划状态分组：ACTIVE 进当前区，COMPLETED/ARCHIVED 进历史区</span></div><div class="row" data-s="frontend/src/views/trainingplanview.vue 计划详情（含 tasks/progress/comparison/transfer）与所有写操作都来自 usetrainingplan">
+      <code class="nm">TrainingPlanView.vue</code><span class="ln">398</span>
+      <span class="pz">计划详情（含 tasks/progress/comparison/transfer）与所有写操作都来自 useTrainingPlan</span></div><div class="row" data-s="frontend/src/views/trainingview.vue 会话 id 直接来自路由参数，本页所有接口都挂在 /training-sessions/{id} 下">
+      <code class="nm">TrainingView.vue</code><span class="ln">341</span>
+      <span class="pz">会话 id 直接来自路由参数，本页所有接口都挂在 /training-sessions/{id} 下</span></div><div class="row" data-s="frontend/src/views/verifyemailview.vue 令牌来自邮件链接的 query 参数；非字符串（缺失或重复传参）一律归一成空串">
+      <code class="nm">VerifyEmailView.vue</code><span class="ln">60</span>
+      <span class="pz">令牌来自邮件链接的 query 参数；非字符串（缺失或重复传参）一律归一成空串</span></div><div class="row" data-s="frontend/src/views/videointerviewview.vue 场景/计划/任务三个 query 参数都从路由取，非字符串（数组或缺失）一律按空处理">
+      <code class="nm">VideoInterviewView.vue</code><span class="ln">537</span>
+      <span class="pz">场景/计划/任务三个 query 参数都从路由取，非字符串（数组或缺失）一律按空处理</span></div><div class="row" data-s="frontend/src/views/voicecallview.vue 场景 id 来自路由 query，非字符串（含数组/缺失）一律视为空">
+      <code class="nm">VoiceCallView.vue</code><span class="ln">186</span>
+      <span class="pz">场景 id 来自路由 query，非字符串（含数组/缺失）一律视为空</span></div></details><div class="row" data-s="frontend/src/app.vue 把「当前训练尝试」注入整个应用，各页面共用同一份作答状态。"><code class="nm">App.vue</code><span class="ln">33</span><span class="pz">把「当前训练尝试」注入整个应用，各页面共用同一份作答状态。</span></div><div class="row" data-s="frontend/src/env.d.ts / &lt;reference types=&quot;vite/client&quot; /&gt;"><code class="nm">env.d.ts</code><span class="ln">3</span><span class="pz">/ &lt;reference types=&quot;vite/client&quot; /&gt;</span></div><div class="row" data-s="frontend/src/main.ts 先装全局错误上报，后续初始化过程中的异常也能被采集。"><code class="nm">main.ts</code><span class="ln">30</span><span class="pz">先装全局错误上报，后续初始化过程中的异常也能被采集。</span></div><div class="row" data-s="frontend/src/router.ts 旧入口兼容：跳到场景页的「我的」页签。"><code class="nm">router.ts</code><span class="ln">61</span><span class="pz">旧入口兼容：跳到场景页的「我的」页签。</span></div></section>
+<section id="frontend-other"><h2>前端周边<span class="cnt">28</span></h2><details class="dir" open><summary><span class="dname">e2e/</span><span class="dc">17</span></summary><div class="row" data-s="frontend/e2e/a11y-report-plan.spec.ts * 报告页与训练计划页的无障碍基线（serious / critical 为 0）。 */">
+      <code class="nm">a11y-report-plan.spec.ts</code><span class="ln">79</span>
+      <span class="pz">* 报告页与训练计划页的无障碍基线（serious / critical 为 0）。 */</span></div><div class="row" data-s="frontend/e2e/a11y.spec.ts 无障碍基线：关键页面不允许出现 serious / critical 级别问题。">
+      <code class="nm">a11y.spec.ts</code><span class="ln">69</span>
+      <span class="pz">无障碍基线：关键页面不允许出现 serious / critical 级别问题。</span></div><div class="row" data-s="frontend/e2e/admin-content.spec.ts 测试用例">
+      <code class="nm">admin-content.spec.ts</code><span class="ln">130</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/app.spec.ts 上线前的浏览器端到端冒烟：">
+      <code class="nm">app.spec.ts</code><span class="ln">60</span>
+      <span class="pz">上线前的浏览器端到端冒烟：</span></div><div class="row" data-s="frontend/e2e/course-replay.spec.ts 3 秒纯色无声视频，由 ffmpeg 生成，不依赖真实课程或云端渲染。">
+      <code class="nm">course-replay.spec.ts</code><span class="ln">169</span>
+      <span class="pz">3 秒纯色无声视频，由 ffmpeg 生成，不依赖真实课程或云端渲染。</span></div><div class="row" data-s="frontend/e2e/dashboard-growth.spec.ts 测试用例">
+      <code class="nm">dashboard-growth.spec.ts</code><span class="ln">164</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/desktop.spec.ts 测试用例">
+      <code class="nm">desktop.spec.ts</code><span class="ln">42</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/functional-repairs.spec.ts 测试用例">
+      <code class="nm">functional-repairs.spec.ts</code><span class="ln">66</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/hint.spec.ts * 提示卡：文本训练里给出结构、关键词与提醒。 */">
+      <code class="nm">hint.spec.ts</code><span class="ln">33</span>
+      <span class="pz">* 提示卡：文本训练里给出结构、关键词与提醒。 */</span></div><div class="row" data-s="frontend/e2e/interview-exit.spec.ts 测试用例">
+      <code class="nm">interview-exit.spec.ts</code><span class="ln">124</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/interview-setup.spec.ts * 语音 / 视频面试入口：沉浸式设置页，不出现“录制”字样。 */">
+      <code class="nm">interview-setup.spec.ts</code><span class="ln">99</span>
+      <span class="pz">* 语音 / 视频面试入口：沉浸式设置页，不出现“录制”字样。 */</span></div><div class="row" data-s="frontend/e2e/nav.spec.ts * 侧边栏与模块调整：新入口存在，已删模块不再出现。 */">
+      <code class="nm">nav.spec.ts</code><span class="ln">29</span>
+      <span class="pz">* 侧边栏与模块调整：新入口存在，已删模块不再出现。 */</span></div><div class="row" data-s="frontend/e2e/report-review.spec.ts 测试用例">
+      <code class="nm">report-review.spec.ts</code><span class="ln">107</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/script-actions.spec.ts 测试用例">
+      <code class="nm">script-actions.spec.ts</code><span class="ln">106</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/self-review.spec.ts * 视频报告：逐题自评可勾选、保存、刷新后仍在。 */">
+      <code class="nm">self-review.spec.ts</code><span class="ln">67</span>
+      <span class="pz">* 视频报告：逐题自评可勾选、保存、刷新后仍在。 */</span></div><div class="row" data-s="frontend/e2e/upgrade.spec.ts 测试用例">
+      <code class="nm">upgrade.spec.ts</code><span class="ln">220</span>
+      <span class="pz">测试用例</span></div><div class="row" data-s="frontend/e2e/video-immersion.spec.ts * 数字人是视频面试唯一形象来源，所以房间用例一律接上假 sdk，只有 avatarerror 用例让它失败。 */">
+      <code class="nm">video-immersion.spec.ts</code><span class="ln">369</span>
+      <span class="pz">* 数字人是视频面试唯一形象来源，所以房间用例一律接上假 SDK，只有 avatarError 用例让它失败。 */</span></div></details><details class="dir" open><summary><span class="dname">scripts/</span><span class="dc">1</span></summary><div class="row" data-s="frontend/scripts/verify-build.mjs 构建后校验脚本：产物与路由自检">
+      <code class="nm">verify-build.mjs</code><span class="ln">26</span>
+      <span class="pz">构建后校验脚本：产物与路由自检</span></div></details><div class="row" data-s="frontend/build-notes-index.mjs {box-sizing:border-box}"><code class="nm">build-notes-index.mjs</code><span class="ln">54</span><span class="pz">{box-sizing:border-box}</span></div><div class="row" data-s="frontend/nginx.conf 言阶 web：静态资源 + 同源反向代理"><code class="nm">nginx.conf</code><span class="ln">97</span><span class="pz">言阶 Web：静态资源 + 同源反向代理</span></div><div class="row" data-s="frontend/package-lock.json 数据 / 配置文件"><code class="nm">package-lock.json</code><span class="ln">3923</span><span class="pz">数据 / 配置文件</span></div><div class="row" data-s="frontend/package.json 数据 / 配置文件"><code class="nm">package.json</code><span class="ln">44</span><span class="pz">数据 / 配置文件</span></div><div class="row" data-s="frontend/playwright.config.ts 端到端测试配置：视口、webserver 与重试"><code class="nm">playwright.config.ts</code><span class="ln">21</span><span class="pz">端到端测试配置：视口、webServer 与重试</span></div><div class="row" data-s="frontend/split-notes.mjs 按 &quot;## &quot; 二级标题切成独立笔记；首个二级标题之前的内容（标题+摘要）作为 0 号笔记"><code class="nm">split-notes.mjs</code><span class="ln">32</span><span class="pz">按 &quot;## &quot; 二级标题切成独立笔记；首个二级标题之前的内容（标题+摘要）作为 0 号笔记</span></div><div class="row" data-s="frontend/tsconfig.app.json 数据 / 配置文件"><code class="nm">tsconfig.app.json</code><span class="ln">14</span><span class="pz">数据 / 配置文件</span></div><div class="row" data-s="frontend/tsconfig.json 数据 / 配置文件"><code class="nm">tsconfig.json</code><span class="ln">9</span><span class="pz">数据 / 配置文件</span></div><div class="row" data-s="frontend/tsconfig.node.json 数据 / 配置文件"><code class="nm">tsconfig.node.json</code><span class="ln">18</span><span class="pz">数据 / 配置文件</span></div><div class="row" data-s="frontend/vite.config.ts 配置文件跑在 node 里，项目没装 @types/node，这里显式声明用到的全局"><code class="nm">vite.config.ts</code><span class="ln">56</span><span class="pz">配置文件跑在 Node 里，项目没装 @types/node，这里显式声明用到的全局</span></div></section>
+<section id="root-config"><h2>根目录配置<span class="cnt">3</span></h2><div class="row" data-s="docker-compose.prod.yml 生产编排：数据库与应用同机编排，对外只暴露 web（80）与 backend 可选调试端口"><code class="nm">docker-compose.prod.yml</code><span class="ln">95</span><span class="pz">生产编排：数据库与应用同机编排，对外只暴露 web（80）与 backend 可选调试端口</span></div><div class="row" data-s="docker-compose.yml 容器 / ci 配置"><code class="nm">docker-compose.yml</code><span class="ln">38</span><span class="pz">容器 / CI 配置</span></div><div class="row" data-s="readme.md interviewloop · 言阶"><code class="nm">README.md</code><span class="ln">252</span><span class="pz">InterviewLoop · 言阶</span></div></section>
+<section id="misc"><h2>文档 / 调研 / 工具<span class="cnt">97</span></h2><details class="dir" open><summary><span class="dname">content/</span><span class="dc">2</span></summary><div class="row" data-s="content/question-banks.json 数据 / 配置文件">
+      <code class="nm">question-banks.json</code><span class="ln">771</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="content/scene-bank.yaml 容器 / ci 配置">
+      <code class="nm">scene-bank.yaml</code><span class="ln">632</span>
+      <span class="pz">容器 / CI 配置</span></div></details><details class="dir" open><summary><span class="dname">deploy/</span><span class="dc">2</span></summary><div class="row" data-s="deploy/prometheus-rules.example.yml 告警规则示例：对应言阶的 /metrics 指标">
+      <code class="nm">prometheus-rules.example.yml</code><span class="ln">61</span>
+      <span class="pz">告警规则示例：对应言阶的 /metrics 指标</span></div><div class="row" data-s="deploy/prometheus.example.yml prometheus 抓取配置示例（放在监控机上）">
+      <code class="nm">prometheus.example.yml</code><span class="ln">17</span>
+      <span class="pz">Prometheus 抓取配置示例（放在监控机上）</span></div></details><details class="dir" open><summary><span class="dname">docs/</span><span class="dc">39</span></summary><details class="dir" open><summary><span class="dname">archive/</span><span class="dc">11</span></summary><div class="row" data-s="docs/archive/场景报告验收记录-2026-11-14.md 场景报告验收与看板总结（2026-11-14）">
+      <code class="nm">场景报告验收记录-2026-11-14.md</code><span class="ln">43</span>
+      <span class="pz">场景报告验收与看板总结（2026-11-14）</span></div><div class="row" data-s="docs/archive/场景模拟报告示例-2026-11-14.md 场景模拟报告示例（2026-11-14）">
+      <code class="nm">场景模拟报告示例-2026-11-14.md</code><span class="ln">139</span>
+      <span class="pz">场景模拟报告示例（2026-11-14）</span></div><div class="row" data-s="docs/archive/功能评估-2026-11-16.md 功能评估（2026-11-16）">
+      <code class="nm">功能评估-2026-11-16.md</code><span class="ln">76</span>
+      <span class="pz">功能评估（2026-11-16）</span></div><div class="row" data-s="docs/archive/接手简化重构验收-2026-11-17.md 接手简化重构验收">
+      <code class="nm">接手简化重构验收-2026-11-17.md</code><span class="ln">57</span>
+      <span class="pz">接手简化重构验收</span></div><div class="row" data-s="docs/archive/接手认知成本与简化方案-2026-11-17.md 接手认知成本与简化方案">
+      <code class="nm">接手认知成本与简化方案-2026-11-17.md</code><span class="ln">212</span>
+      <span class="pz">接手认知成本与简化方案</span></div><div class="row" data-s="docs/archive/历史包袱清理验收-2026-11-17.md 历史包袱清理与验收">
+      <code class="nm">历史包袱清理验收-2026-11-17.md</code><span class="ln">35</span>
+      <span class="pz">历史包袱清理与验收</span></div><div class="row" data-s="docs/archive/面试官视角测试与创新建议-2026-11-17.md 面试官视角测试与创新建议">
+      <code class="nm">面试官视角测试与创新建议-2026-11-17.md</code><span class="ln">142</span>
+      <span class="pz">面试官视角测试与创新建议</span></div><div class="row" data-s="docs/archive/面试退出与提前结束-2026-11-17.md 面试退出与提前结束">
+      <code class="nm">面试退出与提前结束-2026-11-17.md</code><span class="ln">32</span>
+      <span class="pz">面试退出与提前结束</span></div><div class="row" data-s="docs/archive/评分与成长统计修复-2026-11-16.md 评分与成长统计修复">
+      <code class="nm">评分与成长统计修复-2026-11-16.md</code><span class="ln">29</span>
+      <span class="pz">评分与成长统计修复</span></div><div class="row" data-s="docs/archive/git历史与架构演变审计-2026-11-17.md git 历史与架构演变审计">
+      <code class="nm">Git历史与架构演变审计-2026-11-17.md</code><span class="ln">138</span>
+      <span class="pz">Git 历史与架构演变审计</span></div><div class="row" data-s="docs/archive/readme.md 归档文档">
+      <code class="nm">README.md</code><span class="ln">7</span>
+      <span class="pz">归档文档</span></div></details><details class="dir" open><summary><span class="dname">screenshots/</span><span class="dc">6</span></summary><details class="dir" ><summary><span class="dname">simli/</span><span class="dc">6</span></summary><div class="row" data-s="docs/screenshots/simli/16-live-evidence.json 数据 / 配置文件">
+      <code class="nm">16-live-evidence.json</code><span class="ln">445</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="docs/screenshots/simli/17-sync-metrics.json 数据 / 配置文件">
+      <code class="nm">17-sync-metrics.json</code><span class="ln">52</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="docs/screenshots/simli/evidence-connect.json 数据 / 配置文件">
+      <code class="nm">evidence-connect.json</code><span class="ln">63</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="docs/screenshots/simli/evidence-lipsync.json 数据 / 配置文件">
+      <code class="nm">evidence-lipsync.json</code><span class="ln">141</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="docs/screenshots/simli/evidence-replay-fallback.json 数据 / 配置文件">
+      <code class="nm">evidence-replay-fallback.json</code><span class="ln">9</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="docs/screenshots/simli/evidence-replay-tts.json 数据 / 配置文件">
+      <code class="nm">evidence-replay-tts.json</code><span class="ln">54</span>
+      <span class="pz">数据 / 配置文件</span></div></details></details><div class="row" data-s="docs/本地运行与功能验收.md interviewloop 本地运行与功能验收">
+      <code class="nm">本地运行与功能验收.md</code><span class="ln">101</span>
+      <span class="pz">InterviewLoop 本地运行与功能验收</span></div><div class="row" data-s="docs/部署指南.md interviewloop 生产部署指南">
+      <code class="nm">部署指南.md</code><span class="ln">357</span>
+      <span class="pz">InterviewLoop 生产部署指南</span></div><div class="row" data-s="docs/成长看板统计口径.md 成长看板统计口径">
+      <code class="nm">成长看板统计口径.md</code><span class="ln">63</span>
+      <span class="pz">成长看板统计口径</span></div><div class="row" data-s="docs/当前功能审计-2026-11-24.md 当前功能审计（2026-11-24）">
+      <code class="nm">当前功能审计-2026-11-24.md</code><span class="ln">109</span>
+      <span class="pz">当前功能审计（2026-11-24）</span></div><div class="row" data-s="docs/多模态面试训练系统规格说明书_v1.1.md 多模态面试训练系统规格说明书（已交付基线与企业级演进目标，v1.1）">
+      <code class="nm">多模态面试训练系统规格说明书_v1.1.md</code><span class="ln">165</span>
+      <span class="pz">多模态面试训练系统规格说明书（已交付基线与企业级演进目标，v1.1）</span></div><div class="row" data-s="docs/功能复查记录.md # 发现与修复">
+      <code class="nm">功能复查记录.md</code><span class="ln">135</span>
+      <span class="pz"># 发现与修复</span></div><div class="row" data-s="docs/功能升级与验收.md 功能升级与验收">
+      <code class="nm">功能升级与验收.md</code><span class="ln">39</span>
+      <span class="pz">功能升级与验收</span></div><div class="row" data-s="docs/功能修复验收-2026-11-24.md 功能修复与验收（2026-11-24）">
+      <code class="nm">功能修复验收-2026-11-24.md</code><span class="ln">40</span>
+      <span class="pz">功能修复与验收（2026-11-24）</span></div><div class="row" data-s="docs/技术说明.md interviewloop · 技术说明">
+      <code class="nm">技术说明.md</code><span class="ln">515</span>
+      <span class="pz">InterviewLoop · 技术说明</span></div><div class="row" data-s="docs/架构诊断报告-2026-11-28.md 架构诊断报告（2026-11-28）">
+      <code class="nm">架构诊断报告-2026-11-28.md</code><span class="ln">103</span>
+      <span class="pz">架构诊断报告（2026-11-28）</span></div><div class="row" data-s="docs/竞品功能对比与缺口.md 竞品功能对比与缺口清单">
+      <code class="nm">竞品功能对比与缺口.md</code><span class="ln">63</span>
+      <span class="pz">竞品功能对比与缺口清单</span></div><div class="row" data-s="docs/开发接手指南.md # 1. 启动与阅读顺序">
+      <code class="nm">开发接手指南.md</code><span class="ln">125</span>
+      <span class="pz"># 1. 启动与阅读顺序</span></div><div class="row" data-s="docs/评分一致性实验方案.md 评分一致性实验方案">
+      <code class="nm">评分一致性实验方案.md</code><span class="ln">150</span>
+      <span class="pz">评分一致性实验方案</span></div><div class="row" data-s="docs/启动指南.md interviewloop 本地启动指南">
+      <code class="nm">启动指南.md</code><span class="ln">116</span>
+      <span class="pz">InterviewLoop 本地启动指南</span></div><div class="row" data-s="docs/任务清单功能覆盖.md interviewloop 功能覆盖">
+      <code class="nm">任务清单功能覆盖.md</code><span class="ln">37</span>
+      <span class="pz">InterviewLoop 功能覆盖</span></div><div class="row" data-s="docs/上线检查清单.md # 一、部署与配置">
+      <code class="nm">上线检查清单.md</code><span class="ln">82</span>
+      <span class="pz"># 一、部署与配置</span></div><div class="row" data-s="docs/数字人接入说明.md 人物形象配置与接入记录">
+      <code class="nm">数字人接入说明.md</code><span class="ln">203</span>
+      <span class="pz">人物形象配置与接入记录</span></div><div class="row" data-s="docs/下一阶段实施验收-2026-11-25.md 下一阶段 1–8 实施验收">
+      <code class="nm">下一阶段实施验收-2026-11-25.md</code><span class="ln">50</span>
+      <span class="pz">下一阶段 1–8 实施验收</span></div><div class="row" data-s="docs/性能压测报告.md # 一、单用户基线">
+      <code class="nm">性能压测报告.md</code><span class="ln">106</span>
+      <span class="pz"># 一、单用户基线</span></div><div class="row" data-s="docs/用户自定义场景规格说明书_v1.0.md 用户自定义场景 规格说明书（v1.0 草案）">
+      <code class="nm">用户自定义场景规格说明书_v1.0.md</code><span class="ln">226</span>
+      <span class="pz">用户自定义场景 规格说明书（v1.0 草案）</span></div><div class="row" data-s="docs/architecture.md # 前端组件边界">
+      <code class="nm">architecture.md</code><span class="ln">78</span>
+      <span class="pz"># 前端组件边界</span></div><div class="row" data-s="docs/docker全量测试验收-2026-11-24.md docker 全量测试验收（2026-11-24）">
+      <code class="nm">Docker全量测试验收-2026-11-24.md</code><span class="ln">48</span>
+      <span class="pz">Docker 全量测试验收（2026-11-24）</span></div></details><details class="dir" open><summary><span class="dname">research/</span><span class="dc">40</span></summary><details class="dir" open><summary><span class="dname">2026-11-25/</span><span class="dc">23</span></summary><details class="dir" ><summary><span class="dname">calibration/</span><span class="dc">8</span></summary><details class="dir" ><summary><span class="dname">private/</span><span class="dc">1</span></summary><div class="row" data-s="research/2026-11-25/calibration/private/model-development-check.json 数据 / 配置文件">
+      <code class="nm">model-development-check.json</code><span class="ln">19</span>
+      <span class="pz">数据 / 配置文件</span></div></details><div class="row" data-s="research/2026-11-25/calibration/manifest.json 数据 / 配置文件">
+      <code class="nm">manifest.json</code><span class="ln">14</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/calibration/questions.json 数据 / 配置文件">
+      <code class="nm">questions.json</code><span class="ln">488</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/calibration/raters.json 数据 / 配置文件">
+      <code class="nm">raters.json</code><span class="ln">4</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/calibration/readme.md 评分校准材料">
+      <code class="nm">README.md</code><span class="ln">10</span>
+      <span class="pz">评分校准材料</span></div><div class="row" data-s="research/2026-11-25/calibration/standard.json 数据 / 配置文件">
+      <code class="nm">standard.json</code><span class="ln">19</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/calibration/standard.md 冻结评分标准">
+      <code class="nm">standard.md</code><span class="ln">71</span>
+      <span class="pz">冻结评分标准</span></div><div class="row" data-s="research/2026-11-25/calibration/status.json 数据 / 配置文件">
+      <code class="nm">status.json</code><span class="ln">12</span>
+      <span class="pz">数据 / 配置文件</span></div></details><details class="dir" ><summary><span class="dname">performance/</span><span class="dc">6</span></summary><div class="row" data-s="research/2026-11-25/performance/controlled-1.json 数据 / 配置文件">
+      <code class="nm">controlled-1.json</code><span class="ln">99</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/performance/controlled-2.json 数据 / 配置文件">
+      <code class="nm">controlled-2.json</code><span class="ln">114</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/performance/controlled-5.json 数据 / 配置文件">
+      <code class="nm">controlled-5.json</code><span class="ln">159</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/performance/controlled-latency.json 数据 / 配置文件">
+      <code class="nm">controlled-latency.json</code><span class="ln">52</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/performance/controlled-latency.md 延迟实测（a-03）">
+      <code class="nm">controlled-latency.md</code><span class="ln">51</span>
+      <span class="pz">延迟实测（A-03）</span></div><div class="row" data-s="research/2026-11-25/performance/controlled-summary.json 数据 / 配置文件">
+      <code class="nm">controlled-summary.json</code><span class="ln">143</span>
+      <span class="pz">数据 / 配置文件</span></div></details><details class="dir" ><summary><span class="dname">study/</span><span class="dc">6</span></summary><div class="row" data-s="research/2026-11-25/study/实验执行说明.md 小样本前后测执行说明">
+      <code class="nm">实验执行说明.md</code><span class="ln">27</span>
+      <span class="pz">小样本前后测执行说明</span></div><div class="row" data-s="research/2026-11-25/study/知情说明模板.md 参与说明与记录模板">
+      <code class="nm">知情说明模板.md</code><span class="ln">23</span>
+      <span class="pz">参与说明与记录模板</span></div><div class="row" data-s="research/2026-11-25/study/forms.json 数据 / 配置文件">
+      <code class="nm">forms.json</code><span class="ln">60</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/study/manifest.json 数据 / 配置文件">
+      <code class="nm">manifest.json</code><span class="ln">20</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/study/standard.json 数据 / 配置文件">
+      <code class="nm">standard.json</code><span class="ln">19</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/2026-11-25/study/status.json 数据 / 配置文件">
+      <code class="nm">status.json</code><span class="ln">27</span>
+      <span class="pz">数据 / 配置文件</span></div></details><div class="row" data-s="research/2026-11-25/设备与性能验收.md 设备、网络与并发验收">
+      <code class="nm">设备与性能验收.md</code><span class="ln">58</span>
+      <span class="pz">设备、网络与并发验收</span></div><div class="row" data-s="research/2026-11-25/readme.md 评分校准与学习效果实验材料">
+      <code class="nm">README.md</code><span class="ln">75</span>
+      <span class="pz">评分校准与学习效果实验材料</span></div><div class="row" data-s="research/2026-11-25/verification.json 数据 / 配置文件">
+      <code class="nm">verification.json</code><span class="ln">26</span>
+      <span class="pz">数据 / 配置文件</span></div></details><details class="dir" open><summary><span class="dname">runs/</span><span class="dc">17</span></summary><details class="dir" ><summary><span class="dname">resume-evidence-20261128/</span><span class="dc">17</span></summary><details class="dir" ><summary><span class="dname">browser-output/</span><span class="dc">1</span></summary><div class="row" data-s="research/runs/resume-evidence-20261128/browser-output/.last-run.json 数据 / 配置文件">
+      <code class="nm">.last-run.json</code><span class="ln">4</span>
+      <span class="pz">数据 / 配置文件</span></div></details><div class="row" data-s="research/runs/resume-evidence-20261128/doubao-video-after-followup.json 数据 / 配置文件">
+      <code class="nm">doubao-video-after-followup.json</code><span class="ln">28</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/doubao-video-five-turns.json 数据 / 配置文件">
+      <code class="nm">doubao-video-five-turns.json</code><span class="ln">40</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/doubao-video-stop-before-reply.json 数据 / 配置文件">
+      <code class="nm">doubao-video-stop-before-reply.json</code><span class="ln">32</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/doubao-voice-after-followup.json 数据 / 配置文件">
+      <code class="nm">doubao-voice-after-followup.json</code><span class="ln">28</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/doubao-voice-stop-on-first-answer.json 数据 / 配置文件">
+      <code class="nm">doubao-voice-stop-on-first-answer.json</code><span class="ln">24</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/media-cases.ts 调研：媒体输入用例（音频/视频样例索引）">
+      <code class="nm">media-cases.ts</code><span class="ln">72</span>
+      <span class="pz">调研：媒体输入用例（音频/视频样例索引）</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/media.spec.ts * 数字人是视频面试唯一形象来源，所以房间用例一律接上假 sdk，只有 avatarerror 用例让它失败。 */">
+      <code class="nm">media.spec.ts</code><span class="ln">210</span>
+      <span class="pz">* 数字人是视频面试唯一形象来源，所以房间用例一律接上假 SDK，只有 avatarError 用例让它失败。 */</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/pipeline-video-after-followup.json 数据 / 配置文件">
+      <code class="nm">pipeline-video-after-followup.json</code><span class="ln">28</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/pipeline-video-five-turns.json 数据 / 配置文件">
+      <code class="nm">pipeline-video-five-turns.json</code><span class="ln">40</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/pipeline-video-stop-before-reply.json 数据 / 配置文件">
+      <code class="nm">pipeline-video-stop-before-reply.json</code><span class="ln">32</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/pipeline-voice-after-followup.json 数据 / 配置文件">
+      <code class="nm">pipeline-voice-after-followup.json</code><span class="ln">28</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/pipeline-voice-stop-on-first-answer.json 数据 / 配置文件">
+      <code class="nm">pipeline-voice-stop-on-first-answer.json</code><span class="ln">24</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/playwright.config.ts 调研：脚本化截图用的 playwright 配置">
+      <code class="nm">playwright.config.ts</code><span class="ln">13</span>
+      <span class="pz">调研：脚本化截图用的 Playwright 配置</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/scoring-results.json 数据 / 配置文件">
+      <code class="nm">scoring-results.json</code><span class="ln">213</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/summary.json 数据 / 配置文件">
+      <code class="nm">summary.json</code><span class="ln">51</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="research/runs/resume-evidence-20261128/test_citations.py run from backend with its venv: python -m pytest -p tests.conftest ../research/runs/resume-evidence-20261128/test_citations.py">
+      <code class="nm">test_citations.py</code><span class="ln">105</span>
+      <span class="pz">Run from backend with its venv: python -m pytest -p tests.conftest ../research/runs/resume-evidence-20261128/test_citations.py</span></div></details></details></details><details class="dir" open><summary><span class="dname">scripts/</span><span class="dc">4</span></summary><div class="row" data-s="scripts/backup.sh !/usr/bin/env bash">
+      <code class="nm">backup.sh</code><span class="ln">32</span>
+      <span class="pz">!/usr/bin/env bash</span></div><div class="row" data-s="scripts/restore_check.py 备份恢复演练：把生产库 dump 出来，恢复到一个临时库，校验数据后清理。">
+      <code class="nm">restore_check.py</code><span class="ln">137</span>
+      <span class="pz">备份恢复演练：把生产库 dump 出来，恢复到一个临时库，校验数据后清理。</span></div><div class="row" data-s="scripts/smoke_test.py 上线冒烟测试：不依赖测试库，直接打真实服务，检查关键链路是否可用。">
+      <code class="nm">smoke_test.py</code><span class="ln">163</span>
+      <span class="pz">上线冒烟测试：不依赖测试库，直接打真实服务，检查关键链路是否可用。</span></div><div class="row" data-s="scripts/start-backend.cmd 启动 / 运维脚本">
+      <code class="nm">start-backend.cmd</code><span class="ln">12</span>
+      <span class="pz">启动 / 运维脚本</span></div></details><details class="dir" open><summary><span class="dname">tools/</span><span class="dc">8</span></summary><details class="dir" open><summary><span class="dname">ffmpeg/</span><span class="dc">1</span></summary><div class="row" data-s="tools/ffmpeg/package.json 数据 / 配置文件">
+      <code class="nm">package.json</code><span class="ln">14</span>
+      <span class="pz">数据 / 配置文件</span></div></details><details class="dir" open><summary><span class="dname">remotion/</span><span class="dc">6</span></summary><details class="dir" ><summary><span class="dname">src/</span><span class="dc">2</span></summary><div class="row" data-s="tools/remotion/src/demo.json 数据 / 配置文件">
+      <code class="nm">demo.json</code><span class="ln">29</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="tools/remotion/src/index.ts remotion 入口：注册合成与素材">
+      <code class="nm">index.ts</code><span class="ln">5</span>
+      <span class="pz">Remotion 入口：注册合成与素材</span></div></details><div class="row" data-s="tools/remotion/package-lock.json 数据 / 配置文件">
+      <code class="nm">package-lock.json</code><span class="ln">4363</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="tools/remotion/package.json 数据 / 配置文件">
+      <code class="nm">package.json</code><span class="ln">18</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="tools/remotion/remotion.config.ts remotion 视频渲染配置">
+      <code class="nm">remotion.config.ts</code><span class="ln">6</span>
+      <span class="pz">Remotion 视频渲染配置</span></div><div class="row" data-s="tools/remotion/tsconfig.json 数据 / 配置文件">
+      <code class="nm">tsconfig.json</code><span class="ln">15</span>
+      <span class="pz">数据 / 配置文件</span></div></details><div class="row" data-s="tools/build_phone_html.cjs 手机版 html 构建脚本（markdown 合集 → 单页）">
+      <code class="nm">build_phone_html.cjs</code><span class="ln">38</span>
+      <span class="pz">手机版 HTML 构建脚本（markdown 合集 → 单页）</span></div></details><details class="dir" open><summary><span class="dname">video/</span><span class="dc">2</span></summary><div class="row" data-s="video/package-lock.json 数据 / 配置文件">
+      <code class="nm">package-lock.json</code><span class="ln">3974</span>
+      <span class="pz">数据 / 配置文件</span></div><div class="row" data-s="video/package.json 数据 / 配置文件">
+      <code class="nm">package.json</code><span class="ln">20</span>
+      <span class="pz">数据 / 配置文件</span></div></details></section>
+</main>
+<footer>职责取自各文件首行文档串/注释，缺失处按扩展名与导出符号补齐 · HEAD 766b7c6 · 行数为当前工作区</footer>
+<script>
+const q = document.getElementById('q');
+const rows = [...document.querySelectorAll('.row')];
+const dirs = [...document.querySelectorAll('details.dir')];
+const sections = [...document.querySelectorAll('main > section')];
+const empty = document.getElementById('empty');
+rows.forEach((r) => { const pz = r.querySelector('.pz'); pz.dataset.orig = pz.textContent; });
+const mark = (el, t) => {
+  const src = el.dataset.orig || '';
+  if (!t) { el.textContent = src; return; }
+  const i = src.toLowerCase().indexOf(t);
+  if (i < 0) { el.textContent = src; return; }
+  el.innerHTML = '';
+  el.append(src.slice(0, i));
+  const m = document.createElement('mark');
+  m.textContent = src.slice(i, i + t.length);
+  el.append(m, src.slice(i + t.length));
+};
+function run() {
+  const t = q.value.trim().toLowerCase();
+  let hit = 0;
+  rows.forEach((r) => {
+    const ok = !t || r.dataset.s.includes(t);
+    r.classList.toggle('hide', !ok);
+    if (ok && t) hit++;
+    mark(r.querySelector('.pz'), ok && t ? t : '');
+  });
+  dirs.forEach((d) => {
+    const has = d.querySelector('.row:not(.hide)');
+    d.classList.toggle('hide', !has);
+    if (t && has) d.open = true;
+  });
+  sections.forEach((s) => s.classList.toggle('hide', !s.querySelector('.row:not(.hide)')));
+  empty.style.display = (t && !hit) ? 'block' : 'none';
+}
+q.addEventListener('input', run);
+</script>
+</body></html>

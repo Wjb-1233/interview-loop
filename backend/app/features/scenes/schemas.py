@@ -4,6 +4,7 @@ from pydantic import Field, field_validator
 from app.core.schemas import ApiModel
 
 
+# 单题的评分要点：必答点、可选表述、常见错误与迁移追问
 class QuestionRubric(ApiModel):
     competency: str = Field(min_length=2, max_length=60)
     version: str = Field(default="v1", min_length=1, max_length=40)
@@ -14,6 +15,7 @@ class QuestionRubric(ApiModel):
     reviewed: bool = False
     transfer_questions: list[Annotated[str, Field(min_length=5, max_length=300)]] = Field(default_factory=list, max_length=4)
 
+    # 参考资料只允许 http/https 链接，挡掉 javascript: 之类的协议
     @field_validator("reference_url")
     @classmethod
     def safe_reference(cls, value):
@@ -22,6 +24,7 @@ class QuestionRubric(ApiModel):
         return value
 
 
+# 题库单题：题干、所属维度、难度，可选挂评分要点
 class QuestionItem(ApiModel):
     text: str = Field(min_length=2, max_length=300)
     dimension: str | None = Field(default=None, max_length=20)
@@ -29,6 +32,7 @@ class QuestionItem(ApiModel):
     rubric: QuestionRubric | None = None
 
 
+# 场景对外视图，mine 表示是否为当前用户自建
 class SceneView(ApiModel):
     id: str
     category: str
@@ -49,6 +53,7 @@ class SceneView(ApiModel):
     favorite: bool = False
 
 
+# 我的场景的新建/更新入参：题干至少有 1 条、最多 8 条
 class MyScenePayload(ApiModel):
     title: str = Field(min_length=4, max_length=60)
     industry: str = Field(min_length=2, max_length=30)
@@ -64,6 +69,7 @@ class MyScenePayload(ApiModel):
     questions: list[dict] = Field(default_factory=list, min_length=1, max_length=8)
 
 
+# 粘贴 JD 起草场景的入参
 class JdDraftRequest(ApiModel):
     jd: str = Field(min_length=1, max_length=4000)
     position: str = Field(default="", max_length=40)

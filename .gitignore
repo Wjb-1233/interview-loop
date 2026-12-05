@@ -62,3 +62,7 @@ backend/e2e.db
 _work/
 research/runs/
 backend/.coverage
+
+# 本地构建产物与临时目录（图表产物、探针脚本）
+.archify/
+_tmp/

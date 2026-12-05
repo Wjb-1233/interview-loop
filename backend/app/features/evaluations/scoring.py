@@ -78,53 +78,73 @@ SYSTEM_PROMPT += """\n如果输入提供岗位考察标准，还要输出 profes
 
 def _median_payload(payloads: list[EvaluationPayload]) -> EvaluationPayload:
     """多次采样取中位数，降低单次抖动。"""
+    # 以第一个采样为字段基准，其余样本只贡献分数。
     base = payloads[0]
+    # 维度键从样本自身取，避免硬编码维度名。
     keys = list(base.scores.model_dump().keys())
+    # 逐维取中位数并归整，压掉单次采样的随机抖动。
     values = {
         key: int(statistics.median([getattr(item.scores, key) for item in payloads]))
         for key in keys
     }
     # 选取与中位分数距离最近的样本，保持证据与最终评分方向一致。
     ranked = sorted(payloads, key=lambda item: sum(abs(getattr(item.scores, key) - values[key]) for key in keys))
+    # 取与中位分偏差最小的样本，使它的证据与最终分数方向一致。
     chosen = ranked[0]
+    # 只替换分数，证据、建议、满分回答等文本沿用被选中的那次采样。
     return chosen.model_copy(update={"scores": DimensionScores(**values)})
 
 
 
 def _blend_with_objectives(payload: EvaluationPayload, objective: dict) -> EvaluationPayload:
     """仅对表达干净使用重复度锚点，其余维度按题型与原句证据评分。"""
+    # 没有客观锚点时直接返回，不引入额外偏差。
     if not objective:
         return payload
+    # 只有「表达干净」有可靠的重复度锚点，其余维度受题型影响，不混入客观指标。
     mapping = {"concision": "clarity"}
     scores = payload.scores.model_dump()
     blended = {}
     for key, value in scores.items():
+        # 取该维度的客观锚点（0–1），未提供则为 None。
         anchor = objective.get(mapping.get(key, ""), None)
+        # 无锚点的维度原样保留，避免加权后无端变动。
         if anchor is None:
             blended[key] = value
             continue
+        # 模型分占七成、锚点占三成，锚点缩放到 1–5 后四舍五入。
         target = round(0.7 * value + 0.3 * anchor * 5)
+        # 条件锁：客观重复度极差而模型仍给高分时封顶 3 分，防止流畅感掩盖表达问题。
         if anchor < 0.25 and value >= 4:
             target = min(target, 3)
+        # 结果夹紧到合法区间，防止加权越界。
         blended[key] = max(1, min(5, target))
+    # 仅换分数，证据与建议保持模型原始产出。
     return payload.model_copy(update={"scores": DimensionScores(**blended)})
 
 
 
+# 口头禅词表：统计与兜底改写共用同一口径，避免两处不一致。
 FILLER_WORDS = ["然后", "就是", "那个", "其实", "反正", "所以说", "嗯", "额", "这个"]
 
 
 
 def speech_statistics(messages, channel: str | None = None) -> dict:
     """从用户发言里统计口头禅、句子长度与重复度。"""
+    # 有通道信息时按该通道的问答回合取材，否则退化为所有用户消息，保证旧数据也能统计。
     texts = [turn.answer.content for turn in answer_turns(messages, channel)] if channel else [m.content for m in messages if m.speaker == "USER"]
     joined = "".join(texts)
     total_chars = len(joined)
+    # 逐类口头禅计数，换行分隔防止跨轮拼词。
     counts = count_fillers('\n'.join(texts), FILLER_WORDS)
     filler_total = sum(counts.values())
+    # 按中英标点与换行切句，丢掉空串再算句长。
     sentences = [s for s in re.split(r"[。！？!?\n]", joined) if s.strip()]
+    # 无句子时给 0，避免除零。
     avg_sentence = round(total_chars / len(sentences), 1) if sentences else 0
+    # 取出现最多的前三种口头禅，用于前端提示。
     top = sorted(counts.items(), key=lambda item: item[1], reverse=True)[:3]
+    # 键名是对外契约，前端与历史报告都按这些字段读。
     return {
         "totalChars": total_chars,
         "rounds": len(texts),
@@ -137,12 +157,14 @@ def speech_statistics(messages, channel: str | None = None) -> dict:
 
 
 
+# 空白与中英标点集合：仅用于比较前归一化，不改变入库原文。
 PUNCT_PATTERN = re.compile(r"[\s\u3000，。！？、；：\"'（）()《》〈〉…—·.!,?;:\[\]{}-]")
 
 
 
 def squash_text(text: str) -> str:
     """去掉空白与标点后再比较，容忍模型对引用的轻微规范化。"""
+    # 去掉空白与标点后比较，容忍模型对引用做的轻微规范化。
     return PUNCT_PATTERN.sub("", text or "")
 
 
@@ -150,43 +172,65 @@ def squash_text(text: str) -> str:
 def validated_risk(items) -> list[str]:
     """最多保留三条不同的表达风险备注，去掉空串。"""
     result: list[str] = []
+    # 容忍 None 输入，模型可能没给风险项。
     for item in items or []:
+        # 截断超长项，避免把整段解释写进风险标签。
         text = str(item).strip()[:60]
+        # 跳过空串并去重，同一风险只留一条。
         if text and text not in result:
             result.append(text)
+    # 最多三条，与 prompt 约定一致。
     return result[:3]
 
+
+
+def _verbatim_quote(content: str, quote: str) -> str | None:
+    """把模型引文映射回原话里的真实片段；只容忍空白与标点差异，其余一律拒绝。"""
+    # 已经逐字命中时直接返回，避免多余的扫描。
+    if quote and quote in content:
+        return quote
+    target = squash_text(quote)
+    if not target:
+        return None
+    # 记录去标点后每个字符在原文中的下标，命中后按区间切回原文，落库引文仍是原文子串。
+    positions = [index for index, char in enumerate(content) if not PUNCT_PATTERN.match(char)]
+    start = squash_text(content).find(target)
+    if start < 0:
+        return None
+    return content[positions[start]:positions[start + len(target) - 1] + 1]
 
 
 def validated_evidence(
     drafts: list[dict], messages: list[Message], resume_text: str | None, channel: str = "TEXT"
 ) -> list[EvaluationEvidence]:
     """Accept only exact quotes from the stated user's turn and its preceding question."""
+    # 只承认这四个维度，其它键一律不认。
     valid_dimensions = {"logic", "correctness", "relevance", "concision"}
+    # 按轮次索引问答对，证据必须能落到真实轮次上。
     turns = {turn.round_no: (turn.question, turn.answer) for turn in answer_turns(messages, channel)}
     result: list[EvaluationEvidence] = []
+    # seen 记录已收录维度，保证每维只有一条证据。
     seen: set[str] = set()
     for raw in drafts:
+        # 单条证据结构不合法就跳过，不影响其余证据，也不整场失败。
         try:
             draft = EvidenceDraft.model_validate(raw)
         except Exception:
             continue
+        # 轮次必须真实存在：模型写错轮次的引用一律不采信。
         turn = turns.get(draft.round_no)
-        quote = draft.quote.strip()
-        compact_quote = squash_text(quote)
-        if (
-            draft.dimension not in valid_dimensions
-            or draft.dimension in seen
-            or turn is None
-            or not compact_quote
-            or quote not in turn[1].content
-        ):
+        # 引文必须能落回该轮原话；只差空白或标点时回填原文片段，避免整维证据被丢弃。
+        quote = _verbatim_quote(turn[1].content, draft.quote.strip()) if turn is not None else None
+        # 条件锁：维度非法、该维已收录、轮次缺失、引文落不回原话，任一命中即丢弃。
+        if draft.dimension not in valid_dimensions or draft.dimension in seen or turn is None or quote is None:
             continue
         resume_quote = draft.resume_quote.strip() if draft.resume_quote else None
+        # 简历引用必须同时出现在简历与该轮问题里，否则清空，绝不保留编造的关联。
         if (not resume_text or not resume_quote or resume_quote not in resume_text
                 or resume_quote not in turn[0].content):
             resume_quote = None
         question, answer = turn
+        # 用消息 id 关联问答，不复制正文，改稿后仍可回溯到当时的轮次。
         result.append(EvaluationEvidence(
             dimension=draft.dimension,
             round_no=draft.round_no,
@@ -197,15 +241,18 @@ def validated_evidence(
             next_action=draft.next_action.strip(),
             resume_quote=resume_quote,
         ))
+        # 标记该维度已收录。
         seen.add(draft.dimension)
     return result
 
 
 
+# 弱动词到强动词的兜底替换表，仅在原句确实出现该词时才改写。
 WEAK_VERBS = {"负责": "主导", "参与": "推动", "帮忙": "承担", "做了": "完成了"}
 
 
 
+# 兜底改写优先处理的高频口头语。
 FILLERS_UP = ("然后", "就是", "那个", "其实", "反正")
 
 
@@ -216,6 +263,7 @@ def fallback_upgrades(messages) -> list[dict]:
     for message in messages:
         text = message.content
         for weak, strong in WEAK_VERBS.items():
+            # 命中弱动词且未达上限才生成；break 保证同一条消息只改一处动词。
             if weak in text and len(upgrades) < 4:
                 upgrades.append(
                     {
@@ -226,6 +274,7 @@ def fallback_upgrades(messages) -> list[dict]:
                     }
                 )
                 break
+        # 找第一个出现的口头语，每条消息最多再补一条去口语化建议。
         filler = next((word for word in FILLERS_UP if word in text), None)
         if filler and len(upgrades) < 4:
             upgrades.append(
@@ -236,21 +285,28 @@ def fallback_upgrades(messages) -> list[dict]:
                     "type": "去口语化",
                 }
             )
+    # 上限四条，与 prompt 里的约束保持一致。
     return upgrades[:4]
 
 
 
 def fallback_evaluation(user_messages: list[Message]) -> EvaluationPayload:
+    # 拼接全部用户回答，做离线规则判断。
     text = "".join(message.content for message in user_messages)
+    # 平均每轮字数，作为表达干净度的粗略锚点；空列表用 1 兜底避免除零。
     average_length = len(text) / max(len(user_messages), 1)
+    # 出现结构化连接词才给 4 分，否则 3 分：规则判断不了真实逻辑，只做保守区分。
     logic = 4 if any(word in text for word in ["首先", "其次", "结论", "原因", "因此"]) else 3
     # 离线规则无法判断事实对错，给中性分而不是凭数字加分。
     correctness = 3
     # 离线规则无法可靠判断是否回应了对方的问题，保持中性分而非凭轮数加分。
     relevance = 3
+    # 轮均字数落在合理区间才给 4 分，过长或过短都退回中性分。
     concision = 4 if 25 <= average_length <= 160 else 3
+    # 以最后一轮为主要建议对象：它最能代表当前表达水平。
     target = user_messages[-1] if user_messages else None
     original = target.content if target else ""
+    # 兜底报告同样走统一的输出契约，缺字段时用中性文本占位，保证下游解析不炸。
     return EvaluationPayload(
         scores=DimensionScores(
             logic=logic,
@@ -275,6 +331,7 @@ def fallback_evaluation(user_messages: list[Message]) -> EvaluationPayload:
                 "rewrite": "我理解你最关注的是……我先直接回应这一点，再补充原因。",
             },
         ],
+        # 风格标签跟随结构分变化，避免标签与分数自相矛盾。
         style_tags=["理性", "行动导向"] if logic >= 4 else ["温和", "需要结构化"],
     )
 

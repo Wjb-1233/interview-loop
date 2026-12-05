@@ -12,6 +12,7 @@ const emit = defineEmits<{ ready: [value: boolean]; configured: [value: boolean]
 // 主体素材：375×396 毛绒小熊（public/avatars/cartoon/bear.png）。
 // 加载失败时回退到下方 SVG 兔子（保留原实现）。
 const BEAR_SRC = '/avatars/cartoon/bear.png'
+// 主体图片加载失败标记：模板据此切到下面的 SVG 兔子兜底（fallback class 同源）
 const failed = ref(false)
 
 const TAU = Math.PI * 2
@@ -31,6 +32,7 @@ const EYE_GAIN = 1.03               // 倾听眼睛放大
 const MOUTH_GAIN = 0.08             // 说话嘴部纵向缩放 1.0→1.08
 const JUMP_PX = 2.2                 // 说话轻微上跳
 
+// 状态文案：由 speaking / listening 两个 prop 决定，模板底部胶囊直接显示
 const statusText = computed(() => (props.speaking ? '正在讲解' : props.listening ? '认真倾听' : '准备就绪'))
 
 // ---- 标定：相对 375×396 原图宽高的比例（放大截图量取，见下方 CSS mask 同步）----
@@ -38,6 +40,7 @@ const statusText = computed(() => (props.speaking ? '正在讲解' : props.liste
 // 右眼盒 x211..252 / y131..163 → 中心 (231.5,147)
 // 嘴盒   x170..204 / y164..184 → 中心 (187,174)
 
+// 小熊分支的元素引用：整体盒、头部、眼/嘴遮罩与左右眼睑
 const host = useTemplateRef<HTMLDivElement>('host')
 const bearBox = useTemplateRef<HTMLDivElement>('bearBox')
 const bearHead = useTemplateRef<HTMLDivElement>('bearHead')
@@ -48,6 +51,7 @@ const lips = useTemplateRef<HTMLDivElement>('lips')
 const lidLeft = useTemplateRef<HTMLElement>('lidLeft')
 const lidRight = useTemplateRef<HTMLElement>('lidRight')
 
+// SVG 兔子分支的元素引用：同一套动作改成写 transform 属性
 const pose = useTemplateRef<SVGGElement>('pose')
 const head = useTemplateRef<SVGGElement>('head')
 const tail = useTemplateRef<SVGGElement>('tail')
@@ -84,10 +88,12 @@ let quietMs = 0
 let motionQuery: MediaQueryList | null = null
 let observer: ResizeObserver | null = null
 
+// 每帧拼数值与写属性都走这三个小工具：统一精度，并自动跳过未挂载的元素
 const num = (value: number): string => value.toFixed(2)
 const setTransform = (element: Element | null, value: string): void => { element?.setAttribute('transform', value) }
 const setStyle = (element: HTMLElement | null, value: string): void => { if (element) element.style.transform = value }
 
+// 容器宽度 → SVG 视口（200 宽）的缩放比：兔子分支的像素位移要按它换算成视口单位
 function measure(): void {
   const width = host.value?.clientWidth ?? 0
   scale = width > 8 ? width / VIEW_W : 0.65
@@ -100,6 +106,7 @@ function gateTick(): void {
   gateUntil = clock + 180 + Math.random() * 300
 }
 
+// 没有真实音频时的模拟包络：6–9Hz 随机频率的正弦，模仿说话的起伏节奏
 function synthStep(dt: number): number {
   synthTimer -= dt
   if (synthTimer <= 0) { synthTimer = 240 + Math.random() * 220; synthFreq = 6 + Math.random() * 3 }
@@ -124,12 +131,16 @@ function sampleEnvelope(dt: number): number {
   return synthStep(dt) * gate
 }
 
+// 每帧入口：先算眨眼、倾听缓动等公共状态，再分别驱动小熊与兔子两套动画
 function frame(stamp: number): void {
+  // 先排下一帧再算本帧：单帧里抛错也不会让动画永久停摆
   raf = requestAnimationFrame(frame)
   if (!lastStamp) { lastStamp = stamp; return }
   const dt = stamp - lastStamp
+  // 30fps 节流：不足一帧间隔直接返回，省掉多余的合成开销
   if (dt < FRAME_MS - 1.5) return
   lastStamp = stamp
+  // 用累加时钟而不是绝对时间戳：切后台回来不会一次跳很远（单帧最多计 80ms）
   clock += Math.min(dt, 80)
   const time = clock / 1000
 
@@ -144,8 +155,10 @@ function frame(stamp: number): void {
     else lid = (progress - 0.53) / 0.47
   }
 
+  // 减弱动效时彻底关掉说话/倾听动画，但眨眼保留（眨眼是状态反馈，不属于装饰动效）
   const speaking = props.speaking && !reduced
   const listening = props.listening && !reduced
+  // 减弱动效：所有缓动目标归零，直接落回静态姿态
   if (reduced) {
     lean = 0; eyeScale = 1; earPerk = 0
   } else {
@@ -157,6 +170,7 @@ function frame(stamp: number): void {
     earPerk += (perkTarget - earPerk) * 0.1
   }
 
+  // 说话强度做非对称平滑：张嘴快（0.55）、收嘴慢（0.3），否则嘴部会明显抖动
   const target = speaking ? sampleEnvelope(dt) : 0
   loud += (target - loud) * (target > loud ? 0.55 : 0.3)
   const openPx = speaking ? 3 + 3 * loud : 0        // SVG 兔子开口 3-6px
@@ -164,11 +178,13 @@ function frame(stamp: number): void {
 
   // ===== 小熊（主体）=====
   if (!failed.value) {
+    // 浮动 + 摇摆 + 前倾叠成一次 transform 写入，避免逐属性改样式触发重排
     const floatPx = reduced ? 0 : Math.sin((clock / FLOAT_MS) * TAU) * FLOAT_PX
     const sway = reduced ? 0 : Math.sin((clock / SWAY_MS) * TAU) * SWAY_DEG
     const jump = speaking ? -JUMP_PX * loud : 0
     setStyle(bearBox.value, `translateY(${num(floatPx + jump)}px) rotate(${num(sway + lean)}deg)`)
 
+    // 说话时按 3.1Hz 点头，倾听时换成歪头，两者不叠加
     const nod = speaking && !reduced ? Math.sin(time * TAU * 3.1) * NOD_DEG : 0
     setStyle(bearHead.value, `rotate(${num(nod + (listening ? TILT_DEG : 0))}deg)`)
 
@@ -176,11 +192,13 @@ function frame(stamp: number): void {
     setStyle(lensEyeLeft.value, eyeNow)
     setStyle(lensEyeRight.value, eyeNow)
 
+    // 嘴部纵向缩放 1.0→1.08 与唇缝暗部透明度同步取 loud：声音越大嘴越张
     setStyle(mouthImg.value, `scaleY(${num(reduced ? 1 : 1 + MOUTH_GAIN * loud)})`)
     const lipsOpen = reduced ? 0 : loud
     setStyle(lips.value, `scaleY(${num(1 + 0.3 * lipsOpen)})`)
     if (lips.value) lips.value.style.opacity = num(Math.min(1, lipsOpen * 0.9))
 
+    // 眨眼用遮罩位移模拟：闭合程度 0→1 换算成 translateY 百分比
     const close = 1 - lid
     const lidY = `translateY(${num(-125 + 125 * close)}%)`
     setStyle(lidLeft.value, lidY)
@@ -191,6 +209,7 @@ function frame(stamp: number): void {
 
   // ===== SVG 兔子（图片加载失败时的兜底）=====
   if (failed.value) {
+    // 兔子分支的浮动幅度要除以缩放比，否则大屏上幅度会明显偏大
     const breath = reduced ? 0 : (Math.sin((clock / FLOAT_MS) * TAU) * FLOAT_PX) / Math.max(0.2, scale)
     setTransform(pose.value, `translate(0 ${num(breath)}) rotate(${num(lean)} 100 252)`)
     const nod = speaking ? Math.sin(time * TAU * 3.1) * NOD_DEG : 0
@@ -201,10 +220,12 @@ function frame(stamp: number): void {
     setTransform(earLeft.value, `rotate(${num(2 + perk + sway + swaySlow)} 72 52)`)
     setTransform(earRight.value, `rotate(${num(-2 - perk + sway - swaySlow)} 128 52)`)
     setTransform(tail.value, `rotate(${num(reduced ? 0 : Math.sin((time * TAU) / 8.6) * 7)} 58 200)`)
+    // 眼睛缩放与眨眼纵向压缩合成一个 scale，再用 translate 以各自眼心为原点
     const eyeX = `scale(${num(eyeScale)} ${num(eyeScale * lid)})`
     setTransform(eyeLeft.value, `translate(84 100) ${eyeX} translate(-84 -100)`)
     setTransform(eyeRight.value, `translate(116 100) ${eyeX} translate(-116 -100)`)
     setTransform(browGroup.value, `translate(0 ${num(reduced ? 0 : -2.6 * loud - 1.2 * earPerk)})`)
+    // 嘴部椭圆按开口像素反算半径：ry/rx 越大嘴越张，舌头与唇线随之淡入淡出
     const ry = Math.max(0.35, mouthPx / 2 / scale)
     const rx = 7 + (mouthPx * 0.1) / scale
     mouth.value?.setAttribute('ry', num(ry))
@@ -218,6 +239,7 @@ function frame(stamp: number): void {
   }
 }
 
+// 动画循环的启动闸门：只有页面可见且窗口有焦点时才跑 rAF
 function start(): void {
   if (raf || document.visibilityState !== 'visible' || !focused) return
   lastStamp = 0
@@ -229,21 +251,25 @@ function stop(): void {
   raf = 0
 }
 
+// 可见性与焦点变化都收敛到 sync 一处判断，避免多个监听各写一份状态
 function sync(): void { if (document.visibilityState === 'visible' && focused) start(); else stop() }
 function onBlur(): void { focused = false; sync() }
 function onFocus(): void { focused = true; sync() }
 function onMotionChange(): void { reduced = motionQuery?.matches ?? false }
 
+// 对外的连接契约：本组件不需要网络连接，直接开始动画并回报成功
 function connect(): Promise<boolean> {
   start()
   return Promise.resolve(true)
 }
 
+// 接入房间 TTS 的分析节点：有真实音频就优先用它驱动口型
 function observeAudio(source: AnalyserNode | null): void {
   analyser = source
   freqs = null
 }
 
+// 打断/重听：清掉分析源与嘴部状态，让嘴立刻闭合
 function finishAudio(): void {
   analyser = null
   freqs = null
@@ -252,13 +278,16 @@ function finishAudio(): void {
   mouthPx = 0
 }
 
+// 其余接口与数字人组件同名同语义，房间可以无差别调用
 function disconnect(): void { finishAudio() }
 function isConnected(): boolean { return true }
 
+// 挂载：测量尺寸、监听容器变化与“减弱动效”开关，然后启动动画
 onMounted(() => {
   measure()
   observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
   if (observer && host.value) observer.observe(host.value)
+  // 跟随系统“减弱动效”设置，运行中切换也立刻生效
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reduced = motionQuery.matches
   motionQuery.addEventListener('change', onMotionChange)
@@ -270,6 +299,7 @@ onMounted(() => {
   void nextTick(() => { emit('ready', true); emit('configured', true) })
 })
 
+// 卸载：停动画并摘掉全部监听，避免组件销毁后仍被回调
 onBeforeUnmount(() => {
   stop()
   observer?.disconnect()
@@ -281,13 +311,17 @@ onBeforeUnmount(() => {
   emit('ready', false)
 })
 
+// 对外接口：微课页通过 ref 调用 observeAudio / finishAudio 来驱动口型
 defineExpose({ connect, disconnect, observeAudio, finishAudio, isConnected })
 </script>
 
 <template>
+  <!-- 容器：承担 aria 语义与状态 class，所有动画节点都在里面 -->
   <div ref="host" class="avatar-presenter cartoon-presenter" :class="{ active, speaking, listening, fallback: failed }" :aria-label="label" role="group">
+    <!-- 主体小熊：同一张图被裁成多个遮罩层叠，靠逐帧 transform 做出“会动的头” -->
     <template v-if="!failed">
       <div ref="bearBox" class="bear-box" aria-hidden="true">
+        <!-- 底层原图；加载失败（error）就切到下面的 SVG 兔子兜底 -->
         <img class="bear-img bear-base" :src="BEAR_SRC" alt="" draggable="false" @error="failed = true" />
 
         <!-- 头部：软边遮罩内单独旋转，实现点头 / 歪头 -->
@@ -315,6 +349,7 @@ defineExpose({ connect, disconnect, observeAudio, finishAudio, isConnected })
       </div>
     </template>
 
+    <!-- 兜底形象：纯 SVG 兔子，各分组带 ref 供脚本直接改 transform -->
     <svg v-else class="cartoon-stage" viewBox="0 0 200 267" role="img" :aria-label="`${label}：会动的卡通动物`">
       <defs>
         <radialGradient id="cartoon-fur" cx="45%" cy="28%" r="78%">
@@ -333,6 +368,7 @@ defineExpose({ connect, disconnect, observeAudio, finishAudio, isConnected })
 
       <ellipse cx="100" cy="250" rx="56" ry="12" fill="url(#cartoon-ground)" />
 
+      <!-- 姿态分组：ref 与脚本里的 pose/head/ear/eye/mouth 一一对应 -->
       <g ref="pose" data-part="pose">
         <g ref="tail" data-part="tail">
           <circle cx="57" cy="228" r="11" fill="#F7E4CE" stroke="rgba(120,80,50,.2)" stroke-width="2" />

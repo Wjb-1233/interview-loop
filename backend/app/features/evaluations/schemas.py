@@ -19,6 +19,7 @@ class DimensionScores(ApiModel):
     appropriateness: int = Field(default=3, ge=1, le=5, exclude=True)
 
 
+# 模型输出的契约：解析失败即视为本次评分失败并触发降级，不写入半截报告。
 class EvaluationPayload(ApiModel):
     scores: DimensionScores
     summary: str
@@ -32,6 +33,7 @@ class EvaluationPayload(ApiModel):
     upgrades: list[dict] = Field(default_factory=list)
 
 
+# 模型只允许产出「摘录 + 理由 + 下一步」，正文由服务端回填，防止模型伪造原文。
 class EvidenceDraft(ApiModel):
     dimension: str
     round_no: int = Field(ge=1, le=12)
@@ -54,6 +56,7 @@ class EvidenceView(ApiModel):
     resume_quote: str | None = None
 
 
+# 读接口返回的完整视图：报告质量状态、版本历史与证据链都在这里对外暴露。
 class EvaluationView(ApiModel):
     id: str
     session_id: str

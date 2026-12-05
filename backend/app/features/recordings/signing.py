@@ -13,6 +13,7 @@ import time
 
 from app.core.config import settings
 
+# 签名链接默认有效期 30 分钟
 DEFAULT_TTL_SECONDS = 30 * 60
 
 
@@ -27,19 +28,24 @@ def _key() -> bytes:
 
 
 def _digest(name: str, expires: int) -> str:
+    # 签名原文固定为「文件名:过期时间」，两端必须一致才能校验通过
     message = f"{name}:{expires}".encode("utf-8")
     return hmac.new(_key(), message, hashlib.sha256).hexdigest()[:32]
 
 
 def sign(name: str, ttl: int = DEFAULT_TTL_SECONDS) -> tuple[str, int]:
+    # 返回摘要与过期时间戳，前端需把两者一起带回
     expires = int(time.time()) + ttl
     return _digest(name, expires), expires
 
 
 def verify(name: str, token: str, expires: int) -> bool:
+    # 参数缺失直接判为无效，避免拿空串算摘要
     if not token or not name:
         return False
+    # 超过有效期的链接一律拒绝
     if expires < int(time.time()):
         return False
+    # 常量时间比较，避免通过耗时差异逐位试探签名
     expected = _digest(name, expires)
     return hmac.compare_digest(expected, token)

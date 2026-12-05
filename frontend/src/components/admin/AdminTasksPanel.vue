@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+// 后端 GET /admin/tasks?limit=20 返回的任务行结构；status 的取值由后端枚举决定，前端只做展示映射
 interface TaskRow {
   id: string
   kind: string
@@ -14,9 +15,12 @@ interface TaskRow {
 }
 
 const props = defineProps<{ tasks: TaskRow[]; loading: boolean }>()
+// 事件契约：refresh 让父级重新拉取任务列表，本组件不发任何请求
 const emit = defineEmits<{ refresh: [] }>()
 
+// 任务类型枚举转中文；未收录的类型在模板里用 ?? 兜底直接显示原始 kind
 const KIND_LABEL: Record<string, string> = { VIDEO_INTERVIEW: '视频面试分析' }
+// 任务状态机（排队中→进行中→已完成/失败）的中文映射；同一状态的小写形式还用作胶囊配色的 class
 const STATUS_LABEL: Record<TaskRow['status'], string> = {
   PENDING: '排队中',
   RUNNING: '进行中',
@@ -24,10 +28,12 @@ const STATUS_LABEL: Record<TaskRow['status'], string> = {
   FAILED: '失败',
 }
 
+// 按 createdAt 倒序：先拷贝再排序，避免 sort 原地改动父级传入的数组；最新任务排最前
 const rows = computed(() =>
   [...props.tasks].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
 )
 
+// 时间展示统一转中文本地化并强制 24 小时制，方便和历史日志逐行对照
 function timeOf(value: string): string {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
@@ -35,16 +41,19 @@ function timeOf(value: string): string {
 </script>
 
 <template>
+  <!-- 历史分析记录面板：只读展示父级 GET /admin/tasks?limit=20 的结果，用于核对旧录像分析留下的数据 -->
   <section class="panel tasks-panel">
     <header class="tasks-head">
       <div>
         <h2>历史分析记录</h2>
         <p>旧录像上传分析已停用；历史结果保留供核对，当前面试请从场景训练开始。</p>
       </div>
+      <!-- 入口「刷新」：只 emit，由父级重新请求任务列表并更新 loading -->
       <button type="button" class="button secondary" @click="emit('refresh')">刷新</button>
     </header>
 
 
+    <!-- 三态渲染：加载中显示骨架 → 无数据空态 → 否则渲染表格 -->
     <div v-if="loading" class="skeleton loading-line" />
     <p v-else-if="!rows.length" class="empty">还没有任务记录</p>
 
@@ -53,14 +62,18 @@ function timeOf(value: string): string {
         <tr><th>类型</th><th>学员</th><th>状态</th><th>进度</th><th>更新时间</th></tr>
       </thead>
       <tbody>
+        <!-- 单条任务行；progress 是 0–100 的整数，直接当作进度条宽度百分比使用 -->
         <tr v-for="task in rows" :key="task.id">
           <td>{{ KIND_LABEL[task.kind] ?? task.kind }}</td>
           <td class="email">{{ task.email }}</td>
           <td>
+            <!-- 状态胶囊：class 取状态名小写（pending/running/done/failed），具体配色在样式中定义 -->
             <span class="chip" :class="task.status.toLowerCase()">{{ STATUS_LABEL[task.status] }}</span>
+            <!-- 失败原因可能很长：正文截断 18 个字，完整信息放进 title 供悬停查看 -->
             <span v-if="task.error" class="err" :title="task.error">{{ task.error.slice(0, 18) }}</span>
           </td>
           <td class="progress">
+            <!-- 进度条用内联 style 绑宽度，避免为每个百分比值预先生成样式类 -->
             <i><b :style="{ width: `${task.progress}%` }" /></i>
             <span class="num">{{ task.progress }}%</span>
             <small v-if="task.stage">{{ task.stage }}</small>

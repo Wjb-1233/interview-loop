@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>言阶 InterviewLoop · 模块关联（手机版）</title>
+<style>
+:root{--bg:#f7f8fa;--fg:#14181f;--muted:#6b7280;--card:#fff;--line:#e4e7ec;--accent:#4f46e5;--in:#0e7490;--out:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#e8eaed;--muted:#9aa3af;--card:#171a21;--line:#262b34;--accent:#8b8cf9;--in:#5eead4;--out:#c4b5fd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+header{padding:20px 16px 12px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:9}
+h1{margin:0 0 4px;font-size:19px;letter-spacing:.2px}
+.sub{margin:0;color:var(--muted);font-size:13px}
+.flow{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);-webkit-overflow-scrolling:touch}
+.flow b{color:var(--accent);font-weight:600}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;font-size:13px;position:sticky;top:0;background:var(--bg);z-index:8;-webkit-overflow-scrolling:touch}
+nav a{flex:0 0 auto;padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;background:var(--card)}
+main{padding:8px 16px 64px;max-width:720px;margin:0 auto}
+h2{font-size:15px;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+.count{font-size:12px;color:var(--muted);font-weight:400;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h3{margin:0;font-size:16px}
+.path{margin:2px 0 8px;color:var(--muted);font-size:12px;word-break:break-all}
+.purpose{margin:0;font-size:14px}
+.note{margin:8px 0 0;font-size:13px;color:var(--muted);border-left:2px solid var(--accent);padding-left:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.chip.in{color:var(--in)}.chip.out{color:var(--out)}
+details{margin-top:10px;font-size:12px;color:var(--muted)}
+summary{cursor:pointer}
+.evidence{margin:6px 0 0;word-break:break-all;line-height:1.5}
+footer{padding:0 16px 40px;color:var(--muted);font-size:12px;max-width:720px;margin:0 auto}
+</style></head>
+<body>
+<header>
+  <h1>言阶 InterviewLoop · 模块关联</h1>
+  <p class="sub">25 个模块 · 4 层 · 每个模块标注职责与上下游</p>
+</header>
+<div class="flow"><b>页面</b>→<b>API 客户端</b>→<b>训练 / 语音</b>→<b>评分</b>→<b>计划</b>→<b>微课</b></div>
+<nav><a href="#layer-1">浏览器前端</a><a href="#layer-2">后端业务模块</a><a href="#layer-3">后端基础设施</a><a href="#layer-4">数据与外部服务</a></nav>
+<main>
+<section id="layer-1"><h2>浏览器前端（Vue 3 · Vite）<span class="count">3</span></h2><article class="card">
+      <h3>页面与路由</h3>
+      <p class="path">20 个视图 · 按角色分组</p>
+      <p class="purpose">20 个页面视图与路由守卫，学员/管理员的总入口</p>
+      
+      <div class="chips"><span class="chip out">↓ 页面发起请求 → API 客户端</span></div>
+      <details><summary>代码证据</summary><p class="evidence">frontend/src/router.ts:8</p></details>
+    </article>
+<article class="card">
+      <h3>实时面试房间</h3>
+      <p class="path">采集 · 播报 · 轮次 · 结算</p>
+      <p class="purpose">一场面试的运行时：麦克风采集上行、面试官音频播放、每轮问答记账、结束时结算上传</p>
+      <p class="note">房间里同时跑三条链路：麦克风采集并按 20ms 切帧上行、下行音频播放、每轮问答记账；结束时把 turns 与录像一起 POST 到 /voice/sessions。</p>
+      <div class="chips"><span class="chip out">↓ 结算上传 /voice/sessions → API 客户端</span><span class="chip out">↓ 浏览器 SDK 直连 → Simli 数字人</span></div>
+      <details><summary>代码证据</summary><p class="evidence">frontend/src/components/training/LiveInterviewRoom.vue:263<br>frontend/src/components/training/LiveInterviewRoom.vue:554<br>frontend/src/composables/useInterviewRecording.ts:16</p></details>
+    </article>
+<article class="card">
+      <h3>API 客户端</h3>
+      <p class="path">/api/v1 · 401 单飞续期</p>
+      <p class="purpose">全站 HTTP 出口：/api/v1、Bearer 注入、401 单飞续期、统一错误文案</p>
+      
+      <div class="chips"><span class="chip in">↑ 页面与路由 → 页面发起请求</span><span class="chip in">↑ 实时面试房间 → 结算上传 /voice/sessions</span><span class="chip out">↓ 登录与续期 → 认证与账号</span><span class="chip out">↓ 选场景与题库 → 场景库</span><span class="chip out">↓ 开始 / 推进 / 结束 → 情景训练</span><span class="chip out">↓ 取评分报告 → 智能评分</span><span class="chip out">↓ WebSocket 语音通道 → 语音面试网关</span></div>
+      <details><summary>代码证据</summary><p class="evidence">frontend/src/lib/api.ts:5</p></details>
+    </article></section>
+<section id="layer-2"><h2>后端业务模块（FastAPI /api/v1）<span class="count">15</span></h2><article class="card">
+      <h3>认证与账号</h3>
+      <p class="path">/auth · 令牌 · 限流</p>
+      <p class="purpose">注册登录与令牌生命周期，刷新令牌只留最近 5 个，登录/注册限流</p>
+      
+      <div class="chips"><span class="chip in">↑ API 客户端 → 登录与续期</span><span class="chip out">↓ 登录限流 → 限流与审计</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/auth/router.py:29<br>backend/app/features/auth/service.py:65</p></details>
+    </article>
+<article class="card">
+      <h3>场景库</h3>
+      <p class="path">/scenes · 题库 · 收藏</p>
+      <p class="purpose">场景库：场景与题库的增删改查、收藏、能力维度归一</p>
+      
+      <div class="chips"><span class="chip in">↑ API 客户端 → 选场景与题库</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/scenes/router.py:13<br>backend/app/features/scenes/service.py:20</p></details>
+    </article>
+<article class="card">
+      <h3>话术生成</h3>
+      <p class="path">/scripts · 大模型改写</p>
+      <p class="purpose">话术生成：把经历改写成开场/追问话术，带版本管理与试听</p>
+      
+      <div class="chips"><span class="chip out">↓ 生成话术稿 → LLM 网关</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/scripts/router.py:18<br>backend/app/features/scripts/service.py:31</p></details>
+    </article>
+<article class="card">
+      <h3>情景训练</h3>
+      <p class="path">/training-sessions · 轮次状态机</p>
+      <p class="purpose">情景训练：轮次状态机逐轮出题、错题本、结束即触发评分</p>
+      <p class="note">文字面试在服务端逐轮出题；语音/视频房间用 preparation 预建会话，结束后由语音保存链路接管，因此三种训练方式共用一份数据和同一套评分口径。</p>
+      <div class="chips"><span class="chip in">↑ API 客户端 → 开始 / 推进 / 结束</span><span class="chip in">↑ 语音面试网关 → 会话与轮次落库</span><span class="chip in">↑ 训练计划 → 分派训练任务</span><span class="chip out">↓ 结束即触发评分 → 智能评分</span><span class="chip out">↓ 会话与消息 → MySQL 8.4</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/training/router.py:47<br>backend/app/features/training/preparation.py:19</p></details>
+    </article>
+<article class="card">
+      <h3>智能评分</h3>
+      <p class="path">/evaluations · 证据 → 报告</p>
+      <p class="purpose">智能评分：模型采样 → 逐条回填原文证据 → 四维打分并落库</p>
+      <p class="note">评分先让大模型对回答采样，再把每条结论对回原文证据，最后写入 evaluations 与 evaluation_evidence；报告页和看板都读这份结果。</p>
+      <div class="chips"><span class="chip in">↑ API 客户端 → 取评分报告</span><span class="chip in">↑ 情景训练 → 结束即触发评分</span><span class="chip in">↑ 能力提升 → 读评分做诊断</span><span class="chip in">↑ 成长看板 → 取分数趋势</span><span class="chip out">↓ 首次评分后建计划 → 训练计划</span><span class="chip out">↓ 评分采样与复核 → LLM 网关</span><span class="chip out">↓ 报告与证据 → MySQL 8.4</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/evaluations/router.py:12<br>backend/app/features/evaluations/service.py:61</p></details>
+    </article>
+<article class="card">
+      <h3>训练计划</h3>
+      <p class="path">/training-plans · 任务分派</p>
+      <p class="purpose">训练计划：按评分生成任务、推进进度、转课</p>
+      
+      <div class="chips"><span class="chip in">↑ 智能评分 → 首次评分后建计划</span><span class="chip in">↑ 课程学习 → 课程任务完成度</span><span class="chip out">↓ 分派训练任务 → 情景训练</span><span class="chip out">↓ 生成本讲微课 → 微课视频生产</span><span class="chip out">↓ 计划编排 → LLM 网关</span><span class="chip out">↓ 计划与任务 → MySQL 8.4</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/plans/router.py:23<br>backend/app/features/plans/service.py:59</p></details>
+    </article>
+<article class="card">
+      <h3>课程学习</h3>
+      <p class="path">/courses · 进度</p>
+      <p class="purpose">课程目录与个人学习进度</p>
+      
+      <div class="chips"><span class="chip out">↓ 课程任务完成度 → 训练计划</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/courses/router.py:14</p></details>
+    </article>
+<article class="card">
+      <h3>能力提升</h3>
+      <p class="path">/ability · 诊断建议</p>
+      <p class="purpose">把评分证据提炼成能力诊断与复习要点</p>
+      
+      <div class="chips"><span class="chip out">↓ 读评分做诊断 → 智能评分</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/ability/router.py:12</p></details>
+    </article>
+<article class="card">
+      <h3>成长看板</h3>
+      <p class="path">/dashboard · 趋势口径</p>
+      <p class="purpose">成长看板：分数/时长趋势、统计口径、参考会话</p>
+      
+      <div class="chips"><span class="chip out">↓ 取分数趋势 → 智能评分</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/dashboard/router.py:11<br>backend/app/features/dashboard/service.py:20</p></details>
+    </article>
+<article class="card">
+      <h3>后台管理</h3>
+      <p class="path">/admin · 用户与内容</p>
+      <p class="purpose">后台管理：用户、内容运营与审计</p>
+      
+      
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/admin/router.py:43</p></details>
+    </article>
+<article class="card">
+      <h3>语音面试网关</h3>
+      <p class="path">/voice · 双引擎 + 结算</p>
+      <p class="purpose">语音面试网关：/voice/ws 代理豆包、/voice/ws/pipeline 本地管线；票据授权 + 并发槽位 + 会话结算</p>
+      <p class="note">两个 WebSocket 端点共用同一套授权与并发槽位：/voice/ws 把浏览器事件原样代理给豆包实时对话，/voice/ws/pipeline 用本地管线自己出题。会话保存走同一条 REST 链路，两条路径产出的报告口径一致。</p>
+      <div class="chips"><span class="chip in">↑ API 客户端 → WebSocket 语音通道</span><span class="chip out">↓ 上游事件双向转发 → 豆包实时语音 / TTS</span><span class="chip out">↓ 会话与轮次落库 → 情景训练</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/voice/router.py:120<br>backend/app/features/voice/router.py:302<br>backend/app/features/voice/session.py:76</p></details>
+    </article>
+<article class="card">
+      <h3>数字人令牌</h3>
+      <p class="path">/avatar · 只发短时令牌</p>
+      <p class="purpose">只向浏览器下发 Simli 短时令牌，API Key 不出服务端</p>
+      
+      <div class="chips"><span class="chip out">↓ 服务端换短时令牌 → Simli 数字人</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/avatar/router.py:9<br>backend/app/features/avatar/service.py:27</p></details>
+    </article>
+<article class="card">
+      <h3>录制回放</h3>
+      <p class="path">/media/recordings · 签名 Range</p>
+      <p class="purpose">录制回放：签名校验后按 Range 返回，可拖动进度条</p>
+      
+      <div class="chips"><span class="chip out">↓ 签名校验后读录像 → MySQL 8.4</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/recordings/router.py:14</p></details>
+    </article>
+<article class="card">
+      <h3>任务与可观测</h3>
+      <p class="path">/tasks · /client-errors</p>
+      <p class="purpose">任务进度轮询 + 前端异常上报落库</p>
+      
+      
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/tasks/router.py:12<br>backend/app/features/telemetry/router.py:16</p></details>
+    </article>
+<article class="card">
+      <h3>微课视频生产</h3>
+      <p class="path">TTS 配音 · ffmpeg 合成</p>
+      <p class="purpose">微课视频：逐页绘帧 + 配音 + ffmpeg/Remotion 合成</p>
+      
+      <div class="chips"><span class="chip in">↑ 训练计划 → 生成本讲微课</span><span class="chip out">↓ 配音合成 → 豆包实时语音 / TTS</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/lessons/video.py:176<br>backend/app/features/lessons/remotion_render.py:60</p></details>
+    </article></section>
+<section id="layer-3"><h2>后端基础设施<span class="count">2</span></h2><article class="card">
+      <h3>LLM 网关</h3>
+      <p class="path">补全 · 重试 · 用量记账</p>
+      <p class="purpose">所有模型调用的唯一出口：重试、JSON 模式、用量记账</p>
+      
+      <div class="chips"><span class="chip in">↑ 智能评分 → 评分采样与复核</span><span class="chip in">↑ 话术生成 → 生成话术稿</span><span class="chip in">↑ 训练计划 → 计划编排</span><span class="chip out">↓ HTTPS 补全 → 大模型 API</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/infrastructure/llm.py:28</p></details>
+    </article>
+<article class="card">
+      <h3>限流与审计</h3>
+      <p class="path">按 IP / 用户计数</p>
+      <p class="purpose">按 IP / 用户的计数限流，Redis 或内存后端</p>
+      
+      <div class="chips"><span class="chip in">↑ 认证与账号 → 登录限流</span><span class="chip out">↓ 计数落 Redis → Redis 7.4</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/infrastructure/rate_limit.py:14<br>backend/app/infrastructure/rate_limit.py:92</p></details>
+    </article></section>
+<section id="layer-4"><h2>数据与外部服务<span class="count">5</span></h2><article class="card">
+      <h3>MySQL 8.4</h3>
+      <p class="path">用户 · 会话 · 评分 · 计划</p>
+      <p class="purpose">MySQL 业务表全集（用户/场景/会话/评分/计划/课程）+ 异步引擎</p>
+      
+      <div class="chips"><span class="chip in">↑ 情景训练 → 会话与消息</span><span class="chip in">↑ 智能评分 → 报告与证据</span><span class="chip in">↑ 训练计划 → 计划与任务</span><span class="chip in">↑ 录制回放 → 签名校验后读录像</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/db/models.py:30<br>backend/app/db/base.py:4</p></details>
+    </article>
+<article class="card">
+      <h3>Redis 7.4</h3>
+      <p class="path">限流计数与缓存</p>
+      <p class="purpose">限流计数与缓存</p>
+      
+      <div class="chips"><span class="chip in">↑ 限流与审计 → 计数落 Redis</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/infrastructure/rate_limit.py:14<br>docker-compose.yml:22</p></details>
+    </article>
+<article class="card">
+      <h3>大模型 API</h3>
+      <p class="path">DeepSeek 兼容接口</p>
+      <p class="purpose">DeepSeek 兼容接口，地址/密钥/超时来自配置</p>
+      
+      <div class="chips"><span class="chip in">↑ LLM 网关 → HTTPS 补全</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/infrastructure/llm.py:41<br>backend/app/core/config.py:46</p></details>
+    </article>
+<article class="card">
+      <h3>豆包实时语音 / TTS</h3>
+      <p class="path">实时对话 · 语音合成</p>
+      <p class="purpose">豆包实时对话（面试官）与 TTS（试听、微课配音）</p>
+      
+      <div class="chips"><span class="chip in">↑ 语音面试网关 → 上游事件双向转发</span><span class="chip in">↑ 微课视频生产 → 配音合成</span></div>
+      <details><summary>代码证据</summary><p class="evidence">backend/app/features/voice/router.py:35<br>backend/app/core/config.py:82<br>backend/app/infrastructure/narration.py:78</p></details>
+    </article>
+<article class="card">
+      <h3>Simli 数字人</h3>
+      <p class="path">WebRTC 形象</p>
+      <p class="purpose">数字人形象，浏览器通过 WebRTC 直连</p>
+      
+      <div class="chips"><span class="chip in">↑ 数字人令牌 → 服务端换短时令牌</span><span class="chip in">↑ 实时面试房间 → 浏览器 SDK 直连</span></div>
+      <details><summary>代码证据</summary><p class="evidence">frontend/src/components/media/SimliPresenter.vue:230<br>backend/app/features/avatar/service.py:27</p></details>
+    </article></section>
+</main>
+<footer>证据按 HEAD <code>766b7c6</code> 校验 · 桌面版：.archify/architecture-modules-20261205-092721/interviewloop-modules.html</footer>
+</body></html>

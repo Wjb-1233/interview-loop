@@ -11,9 +11,12 @@ const props = defineProps<{
   devices: Array<'camera' | 'microphone'>
   notice?: string
 }>()
+// 两个出口：retry=用户说已改好要重新检测，close=先关掉提示；授权请求都由父组件发起
 const emit = defineEmits<{ retry: []; close: [] }>()
+// 原生 dialog 引用：必须用 showModal 打开才能拿到焦点陷阱与 ESC 事件
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
+// 把 devices 数组翻成中文，用于正文与标题里的设备名
 const deviceLabel = computed(() => {
   const camera = props.devices.includes('camera')
   const mic = props.devices.includes('microphone')
@@ -21,6 +24,7 @@ const deviceLabel = computed(() => {
   return camera ? '摄像头' : '麦克风'
 })
 
+// 同上，但用在“把某设备从拒绝改成允许”的步骤文案里，所以带书名号
 const settingsTargets = computed(() => {
   const camera = props.devices.includes('camera')
   const mic = props.devices.includes('microphone')
@@ -28,23 +32,29 @@ const settingsTargets = computed(() => {
   return camera ? '「摄像头」' : '「麦克风」'
 })
 
+// 挂载即用模态方式打开；waiting 态不可关闭，由父组件在授权出结果后移除本组件
 onMounted(() => dialog.value?.showModal())
+// 卸载兜底关闭，避免模态遮罩留在页面上挡住后续操作
 onBeforeUnmount(() => {
   if (dialog.value?.open) dialog.value.close()
 })
 </script>
 
 <template>
+  <!-- 根节点：cancel 事件被 prevent，等待态禁止 ESC 误关 -->
   <dialog ref="dialog" class="perm-dialog" :class="variant" :aria-labelledby="`perm-title-${variant}`" @cancel.prevent>
+    <!-- 第一级：已发起 getUserMedia，等用户在浏览器原生授权窗口点“允许” -->
     <div v-if="variant === 'waiting'" class="perm-body">
       <span class="perm-spinner" aria-hidden="true" />
       <h2 id="perm-title-waiting">等待你在浏览器里点「允许」</h2>
       <p class="perm-lead">已发起请求：浏览器弹出了{{ deviceLabel }}的授权窗口，请点「允许」。允许后这里会自动打开预览。</p>
       <p class="perm-hint">授权窗口一般在地址栏下方，或在地址栏右侧的图标里；如果浏览器把它折叠了，注意右上角有没有一个小的提示条。</p>
       <p v-if="notice" class="perm-notice" role="status">{{ notice }}</p>
+      <!-- 无确定进度的进度条：只表示“还在等”，不代表完成百分比 -->
       <span class="perm-progress" aria-hidden="true"><i /></span>
     </div>
 
+    <!-- 第二级：浏览器已记住“拒绝”，再点按钮也不会弹窗，只能去改站点设置 -->
     <div v-else class="perm-body">
       <p class="perm-eyebrow">需要改一下站点设置</p>
       <h2 id="perm-title-denied">浏览器不会再自动弹窗了</h2>
@@ -52,6 +62,7 @@ onBeforeUnmount(() => {
         这个站点之前拒绝过{{ deviceLabel }}授权，浏览器会记住这个选择，再点按钮也不会弹出授权窗口。
         按下面三步把站点设置改成「允许」，就能继续。
       </p>
+      <!-- 三步站点设置指引，文案里的设备名由 settingsTargets 填入 -->
       <ol class="perm-steps">
         <li>
           <span class="perm-num" aria-hidden="true">1</span>
@@ -76,6 +87,7 @@ onBeforeUnmount(() => {
         </li>
       </ol>
       <p v-if="notice" class="perm-notice" role="status">{{ notice }}</p>
+      <!-- 两个出口：先关闭 / 改好后重新检测（父组件会重新发起一次授权请求） -->
       <div class="perm-actions">
         <button class="button secondary" type="button" @click="emit('close')">先关闭</button>
         <button class="button" type="button" @click="emit('retry')">我已改好，重新检测</button>

@@ -14,10 +14,13 @@ router = APIRouter(prefix="/tasks", tags=["任务"])
 
 @router.get("/{task_id}")
 async def read_task(task_id: str, user: CurrentUser) -> dict:
+    # 先按当前用户过滤，查不到与越权走同一分支
     task = await get_task(user.id, task_id)
+    # 统一返回 404，不透露该任务是否存在或属于他人
     if task is None:
         raise not_found("任务")
 
+    # result 可能为空（旧任务未写结果），逐字段用 or {} 兜底，避免轮询接口 500
     return ok(
         {
             "id": task.id,

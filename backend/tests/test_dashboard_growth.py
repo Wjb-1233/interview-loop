@@ -44,6 +44,25 @@ def test_overview_is_global_but_scores_follow_reference_and_training_time(client
     assert empty['overview']['trainingCount'] == 4
 
 
+def test_depth_filter_picks_reference_of_that_intensity(client):
+    headers = register(client)
+    ids = seed(client, headers, [
+        {'days': 3, 'depth': 'PRESSURE', 'score': 80},
+        {'days': 2, 'depth': 'STANDARD', 'score': 60},
+        {'days': 1, 'depth': 'STANDARD', 'score': 70},
+    ])
+    auto = client.get('/api/v1/dashboard', headers=headers).json()['data']
+    assert auto['condition']['depth'] == 'STANDARD'
+    assert auto['formalEvaluationCount'] == 2
+
+    deeper = client.get('/api/v1/dashboard?depth=PRESSURE', headers=headers).json()['data']
+    assert deeper['condition']['depth'] == 'PRESSURE'
+    assert deeper['latestSessionId'] == ids[0]
+    assert deeper['formalEvaluationCount'] == 1
+    assert [item['anchorSessionId'] for item in deeper['filterOptions']['anchors']] == [ids[0]]
+    assert client.get('/api/v1/dashboard?depth=UNKNOWN', headers=headers).status_code == 422
+
+
 def test_sample_window_counts_and_latest_five_average(client):
     headers = register(client)
     ids = seed(client, headers, [{'days': 23-i, 'score': 30+i} for i in range(23)])

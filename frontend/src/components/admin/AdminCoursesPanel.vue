@@ -18,15 +18,19 @@ const formOpen = shallowRef(false)
 const selectedId = shallowRef<string | null>(null)
 const selectedTitle = shallowRef('')
 
+// 表单初始值：新增课程和关闭表单时都复用它，避免残留上一次编辑的内容
 const empty = () => ({ title: '', dimension: '内容与逻辑', minutes: 15, description: '', content: '', active: true })
 const form = reactive(empty())
 
+// 当前维度下要展示的课程：选中「全部」原样透传，否则按 dimension 字段过滤（纯前端过滤，不重新请求）
 const visibleCourses = computed(() => filter.value === '全部'
   ? props.courses
   : props.courses.filter((item) => item.dimension === filter.value))
 
+// 筛选条右侧的总条数，取原始列表长度，不随维度筛选变化
 const counts = computed(() => props.courses.length)
 
+// 功能入口「新增微课」：清掉编辑态标识并把表单复位成空值
 function openCreate(): void {
   selectedId.value = null
   selectedTitle.value = ''
@@ -34,6 +38,7 @@ function openCreate(): void {
   formOpen.value = true
 }
 
+// 功能入口「卡片编辑」：把该课程字段回填到表单，并记住 id，提交时据此走更新
 function edit(item: AdminCourseRecord): void {
   selectedId.value = item.id
   selectedTitle.value = item.title
@@ -48,6 +53,7 @@ function edit(item: AdminCourseRecord): void {
   formOpen.value = true
 }
 
+// 关闭表单：提交成功和点「取消」都走这里，同时清空编辑态与表单内容
 function closeForm(): void {
   formOpen.value = false
   selectedId.value = null
@@ -55,6 +61,7 @@ function closeForm(): void {
   Object.assign(form, empty())
 }
 
+// 提交表单：向上抛出 save（数据, 课程 id），id 为 null 表示新建、有值表示更新
 function submit(): void {
   // 简介与时长在学员端已不展示：简介取正文首段兜底，时长保持不变
   const description = form.description.trim().length >= 5 ? form.description.trim() : form.content.trim().slice(0, 80)
@@ -71,6 +78,7 @@ function submit(): void {
 </script>
 
 <template>
+  <!-- 微课内容管理面板：课程列表 + 新增/编辑表单；数据来自父级 AdminView 请求的 GET /admin/courses，组件本身不直接调接口 -->
   <section class="courses">
     <header class="section-head">
       <div>
@@ -78,9 +86,11 @@ function submit(): void {
         <h2>微课内容管理</h2>
         <p class="course-hint">按四个评分维度维护课程方法、示例和练习参考。系统结合课程底稿与学员的评分、回答生成个性化微课；模型不可用时，使用底稿中的方法生成基础课程。</p>
       </div>
+      <!-- 能力入口：打开空白表单新增一门微课（busy 由父级请求态驱动，请求中禁用防重复提交） -->
       <button class="button" type="button" :disabled="busy" @click="openCreate">新增微课</button>
     </header>
 
+    <!-- 新增/编辑共用同一张表单，靠 formOpen 控制展开；submit 事件被拦截后交给 submit()，避免浏览器默认提交刷新 -->
     <form v-if="formOpen" class="editor" @submit.prevent="submit">
       <header class="editor-head">
         <h3>{{ selectedId ? '编辑微课' : '新增微课' }}</h3>
@@ -97,6 +107,7 @@ function submit(): void {
         <SelectField :model-value="form.dimension" :options="DIMENSIONS.map((item) => ({ value: item, label: item }))" aria-label="课程维度" @update:model-value="form.dimension = $event" />
       </label>
 
+      <!-- 课程正文即后端生成微课用的底稿；模型不可用时后端只靠这段文字产出基础课程，所以要求至少 20 字 -->
       <label class="field-label">
         课程正文（生成底稿）
         <textarea
@@ -110,15 +121,19 @@ function submit(): void {
         <small class="field-help">{{ form.content.length }} / 10000 字 · 至少 20 字，建议 150–400 字</small>
       </label>
 
+      <!-- 开放开关：直接映射后端的 active 字段；停用的课程不再推荐给学员，历史学习进度保留 -->
       <label class="check"><input v-model="form.active" type="checkbox" /> 对学员开放</label>
 
       <div class="editor-actions">
+        <!-- 表单主按钮：selectedId 有值表示编辑态（提交走 PATCH），否则为新建（提交走 POST） -->
         <button class="button" :disabled="busy">{{ selectedId ? '保存修改' : '创建微课' }}</button>
         <button class="button secondary" type="button" @click="closeForm">取消</button>
       </div>
     </form>
 
+    <!-- 维度筛选条：点击标签只切换本地 filter，由 visibleCourses 完成过滤，不发请求 -->
     <div class="filters" role="tablist" aria-label="按评分维度筛选微课">
+      <!-- 维度标签顺序即 dimensions 数组顺序，「全部」在最前且不做维度过滤 -->
       <button
         v-for="item in dimensions"
         :key="item"
@@ -129,25 +144,31 @@ function submit(): void {
         :aria-selected="filter === item"
         @click="filter = item"
       >{{ item }}</button>
+      <!-- 右侧总数：全部课程的条数，供管理员核对过滤结果是否漏项 -->
       <span class="count">{{ counts }} 条</span>
     </div>
 
+    <!-- 课程卡片网格：只在过滤结果非空时渲染，否则落到下面的空态提示 -->
     <ul v-if="visibleCourses.length" class="card-grid">
+      <!-- 单张课程卡；off 类对应 active 为 false 的停用课程，整卡置灰但仍可编辑或重新启用 -->
       <li v-for="item in visibleCourses" :key="item.id" class="course-card" :class="{ off: !item.active }">
         <div class="card-top">
           <span class="pill">{{ item.dimension }}</span>
+          <!-- 状态指示灯：绿点=开放中，灰点=已停用，取值来自后端 active 字段 -->
           <span class="state" :class="{ off: !item.active }"><i />{{ item.active ? '开放中' : '已停用' }}</span>
         </div>
         <h3 :title="item.title">{{ item.title }}</h3>
         <p class="excerpt">{{ item.content }}</p>
         <div class="card-actions">
           <button type="button" class="ghost" :disabled="busy" @click="edit(item)">编辑</button>
+          <!-- 上下架入口：把整条课程抛给父级，由父级 PATCH /admin/courses/:id 提交取反后的 active -->
           <button type="button" class="ghost" :class="{ danger: item.active }" :disabled="busy" @click="emit('toggle', item)">
             {{ item.active ? '停用' : '启用' }}
           </button>
         </div>
       </li>
     </ul>
+    <!-- 空态：当前维度一条课程都没有时提示，引导管理员新增或切换维度 -->
     <p v-else class="empty">这个维度下还没有微课。</p>
   </section>
 </template>

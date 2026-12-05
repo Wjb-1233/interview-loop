@@ -9,6 +9,7 @@ export interface AudioDeliveryMetrics {
   fillerTotal?: number
 }
 
+// 摄像头观测指标，不可用时整段缺省
 export interface CameraObservations {
   available?: boolean
   faceRatio?: number
@@ -23,6 +24,7 @@ export interface CameraObservations {
   tips?: string[]
 }
 
+// 一次训练的交付观测：音频、摄像头、逐字稿与自评
 export interface TrainingDelivery extends AudioDeliveryMetrics {
   plannedDurationMinutes?: number
   engine?: string

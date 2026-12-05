@@ -6,23 +6,28 @@ import type { ApiEnvelope, Scene } from '@/lib/types'
 const scenes = shallowRef<Scene[]>([])
 const loading = shallowRef(true)
 const error = shallowRef('')
+// 拉取当前用户的收藏场景；loading/error 一并复位，便于错误态里的"重试"复用
 async function load() {
   loading.value = true
   error.value = ''
+  // GET /scenes/favorites：无参数，envelope.data 即收藏的 Scene 数组
   try { scenes.value = (await api.get<ApiEnvelope<Scene[]>>('/scenes/favorites')).data.data }
   catch (reason) { error.value = errorMessage(reason) }
   finally { loading.value = false }
 }
+// 取消收藏：该接口是 toggle，成功后直接在本地移除，省掉一次整表刷新
 async function removeScene(scene: Scene) {
   try { await api.post(`/scenes/${scene.id}/favorite`); scenes.value = scenes.value.filter((item) => item.id !== scene.id) }
   catch (reason) { error.value = errorMessage(reason) }
 }
+// 进入页面即加载收藏列表
 onMounted(load)
 </script>
 
 <template>
   <div class="page favorites-page">
     <header class="page-heading"><div><p class="eyebrow">收藏</p><h1 class="page-title">收藏场景</h1><p class="page-lead">收藏的场景在这里，话术统一在话术库中管理。</p></div></header>
+    <!-- 请求失败的错误横幅，重试按钮复用 load -->
     <div v-if="error" class="error-banner" role="alert">{{ error }} <button type="button" @click="load">重试</button></div>
     <div v-if="loading" class="panel skeleton loading" />
     <template v-else>
@@ -30,6 +35,7 @@ onMounted(load)
         <div class="section-heading"><h2>场景</h2><span>{{ scenes.length }} 个</span></div>
         <div v-if="!scenes.length" class="empty-note">还没有收藏场景。<RouterLink to="/scenes">去场景训练看看 →</RouterLink></div>
         <div v-else class="scene-list">
+          <!-- 每条收藏场景：进入场景带 sceneId 查询参数，取消收藏就地移除 -->
           <article v-for="scene in scenes" :key="scene.id" class="scene-item">
             <div><span class="scene-category">{{ scene.category }}</span><h3>{{ scene.title }}</h3><p>{{ scene.roleName }} · {{ scene.industry }} / {{ scene.position }}</p><span class="difficulty" :class="difficultyTone(scene.difficulty)">{{ scene.difficulty }}</span></div>
             <div class="item-actions"><RouterLink class="button secondary" :to="{ name: 'scenes', query: { sceneId: scene.id } }">进入场景 →</RouterLink><button type="button" @click="removeScene(scene)">取消收藏</button></div>

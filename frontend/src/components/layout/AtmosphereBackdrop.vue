@@ -1,11 +1,15 @@
 <template>
+  <!-- 纯装饰层：aria-hidden 让它完全退出无障碍树；整个组件不接收 props，样式变体由类名 is-app 写死 -->
   <div class="atmos is-app" aria-hidden="true">
+    <!-- 星点：用一串极小的 radial-gradient 叠出随机星图，省掉图片请求 -->
     <span class="stars" />
+    <!-- 地平线暖光：大半径 blur 的径向渐变，营造景深 -->
     <span class="glow" />
   </div>
 </template>
 
 <style scoped>
+/* 容器撑满最近的定位祖先（AppShell 里的 .app-bg），overflow: hidden 裁掉溢出的光晕 */
 .atmos {
   position: absolute;
   inset: 0;

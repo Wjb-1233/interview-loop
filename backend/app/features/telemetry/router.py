@@ -25,6 +25,7 @@ class ClientErrorReport(ApiModel):
 
 @router.post("", status_code=204, dependencies=[Depends(limit_client_error)])
 async def report_client_error(body: ClientErrorReport) -> Response:
+    # 只落结构化日志，不写库也不抛业务异常：上报通道自身故障不应反过来制造前端错误
     logger.warning(
         "client.error",
         extra={
@@ -33,5 +34,7 @@ async def report_client_error(body: ClientErrorReport) -> Response:
             "err_user_agent": body.user_agent,
         },
     )
+    # 计数与日志解耦，监控侧可据此观察白屏/未捕获异常的发生频率
     metrics.incr_event("client_error", "received")
+    # 204 无响应体，上报端无需解析返回
     return Response(status_code=204)
