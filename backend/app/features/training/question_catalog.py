@@ -8,7 +8,6 @@ LOCKS = "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks
 
 # Six deliberately different answer types per question. Types describe author
 # intent only; they must never appear in a rater sheet or become human labels.
-# 题库正文：每题固定六种作答类型（strong/adequate/weak/concise_correct/verbose_incorrect/honest_unknown），供评分对照
 QUESTIONS = [
     {"id": "project-role", "competencyId": "project", "split": "development", "type": "EXPERIENCE",
      "question": "介绍一个你参与的后端项目，区分你的个人职责与团队成果，并说明如何核对贡献。",
@@ -92,7 +91,6 @@ QUESTIONS = [
          "honest_unknown": "目前只有本地测试现象，还不能证明线上有效。我会补相同负载的前后对照，检查正确性和资源占用，再经小范围发布观察，明确未覆盖的生产条件。"}},
 ]
 
-# 迁移题素材：按考察维度分组，用来把同一考点换场景再问一次，检验是否真掌握
 TRANSFER_TEXTS = {
     "project": ["团队优化了一个导出任务，你只负责异常处理，如何准确说明贡献并提供核对依据？", "一个功能需要异步处理，你如何比较简单任务与持久化队列，说明选择依据和验证方法？", "你没有线上经验，如何说明课程项目中的技术取舍与尚未验证的风险？"],
     "transaction": ["优惠券只能核销一次。两个终端同时核销同一张券时，如何约束数据、处理重试并验证结果？", "预约系统只剩一个名额，同一用户还可能重复提交。请说明并发处理、幂等边界和验证方法。", "账户余额同时发生两笔扣款，业务要求余额不得为负。你如何实现并验证失败重试后的结果？"],
@@ -101,22 +99,15 @@ TRANSFER_TEXTS = {
 }
 
 
-# 由迁移素材生成三个难度的题目规格（入门/中级/进阶），每个组合的文本都唯一
 def transfer_specs(competency_id: str) -> list[dict]:
-    # 收集生成结果，最后整体深拷贝返回，避免调用方改动共享常量
     specs = []
-    # 同一素材按三个难度各生成一题，覆盖不同追问强度
     for difficulty in ("入门", "中级", "进阶"):
-        # 未收录该维度时为空列表，循环自然跳过，不做特判
         for index, text in enumerate(TRANSFER_TEXTS.get(competency_id, [])):
-            # 中级难度的前缀按维度要求“多方案对比/并发与失败”等额外条件
             middle = {'project': '请比较至少两种做法并说明本人职责：',
                       'transaction': '请同时考虑并发提交和一次失败重试：',
                       'cache': '请同时考虑更新失败与并发读取：',
                       'diagnosis': '请区分两个可能原因并说明验证方法：'}
-            # 入门只要求基本流程，进阶不加前缀（难度由题干本身承担）
             prefix = {'入门': '先说明一个基本可行流程：', '中级': middle.get(competency_id, ''), '进阶': ''}[difficulty]
-            # 规格里带 catalogVersion 与 reviewStatus=AUTHOR_DRAFT，标明这是作者草稿、尚未专家认证
             specs.append({"id": f"{competency_id}-{difficulty}-{index + 1}", "text": prefix + text,
                           "difficulty": difficulty, "competencyId": competency_id, "baseText": text,
                           "catalogVersion": CATALOG_VERSION, "reviewStatus": "AUTHOR_DRAFT",

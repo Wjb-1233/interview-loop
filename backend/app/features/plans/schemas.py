@@ -8,7 +8,6 @@ from app.features.evaluations.schemas import DimensionScores
 from app.features.plans.generation import Lesson
 
 
-# 计划任务的对外视图：学习进度、练习/改写评价结果都通过它返回
 class PlanTaskView(ApiModel):
     key: str
     day: int
@@ -36,7 +35,6 @@ class PlanTaskView(ApiModel):
     rewrite_degraded: bool = False
 
 
-# 复测对比：基线会话与复测会话的两份评分、差值以及结论
 class ScoreComparison(ApiModel):
     baseline_session_id: str
     retest_session_id: str
@@ -52,7 +50,6 @@ class ScoreComparison(ApiModel):
     recommendation: str
 
 
-# 训练计划对外视图：任务列表、整体进度、复测对比与迁移入口状态
 class TrainingPlanView(ApiModel):
     id: str
     sequence: int = 1

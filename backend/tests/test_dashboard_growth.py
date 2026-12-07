@@ -42,8 +42,6 @@ def test_overview_is_global_but_scores_follow_reference_and_training_time(client
     empty = client.get('/api/v1/dashboard?channel=VIDEO', headers=headers).json()['data']
     assert empty['condition'] is None and empty['latestScore'] is None and empty['trends'] == []
     assert empty['overview']['trainingCount'] == 4
-
-
 def test_depth_filter_picks_reference_of_that_intensity(client):
     headers = register(client)
     ids = seed(client, headers, [
@@ -54,7 +52,6 @@ def test_depth_filter_picks_reference_of_that_intensity(client):
     auto = client.get('/api/v1/dashboard', headers=headers).json()['data']
     assert auto['condition']['depth'] == 'STANDARD'
     assert auto['formalEvaluationCount'] == 2
-
     deeper = client.get('/api/v1/dashboard?depth=PRESSURE', headers=headers).json()['data']
     assert deeper['condition']['depth'] == 'PRESSURE'
     assert deeper['latestSessionId'] == ids[0]

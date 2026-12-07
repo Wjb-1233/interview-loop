@@ -3,7 +3,6 @@
 </script>
 
 <template>
-  <!-- 静态法务页，不发任何请求；每节描述的都必须与后端真实行为一致，改功能时同步改本页 -->
   <main class="privacy-page">
     <article class="privacy-doc">
       <header class="doc-head">
@@ -13,7 +12,6 @@
       </header>
 
       <section>
-        <!-- 与账号、训练记录、录像、简历上传四条数据链路一一对应 -->
         <h2>一、我们收集哪些数据</h2>
         <ul>
           <li>账号信息：注册邮箱与称呼；密码只以哈希形式保存，系统不保留明文密码。</li>
@@ -24,7 +22,6 @@
       </section>
 
       <section>
-        <!-- 外部调用披露：发送前脱敏邮箱与手机号，其余简历正文随请求发出 -->
         <h2>二、简历文本会发送给第三方大模型</h2>
         <p>
           使用简历提问时，提取出的简历文本会发给我们接入的第三方大模型服务，用来生成面试问题。
@@ -35,7 +32,6 @@
       </section>
 
       <section>
-        <!-- 与后端 static/recordings 目录、30 天保留期、每 6 小时清理任务对齐 -->
         <h2>三、录音录像的存放与保留</h2>
         <ul>
           <li>存放位置：服务器上的 <code>static/recordings</code> 目录。</li>
@@ -45,7 +41,6 @@
       </section>
 
       <section>
-        <!-- 免责说明：MediaPipe 只算镜头表现指标，不做人脸比对 -->
         <h2>四、镜头指标不用于身份识别</h2>
         <p>
           视频面试会用 MediaPipe 逐帧计算人脸几何指标：出镜率、眼神稳定率、头部稳定度、表情活跃度，以及构图与光线。
@@ -54,7 +49,6 @@
       </section>
 
       <section>
-        <!-- 两个自助入口都落在「个人资料」页：导出 JSON 与注销（级联删除且不可恢复） -->
         <h2>五、你的数据，你可以带走或删掉</h2>
         <ul>
           <li>导出：登录后在「个人资料」页点「导出我的数据」，可下载包含账号信息、训练记录、评分与话术的 JSON 文件。</li>
@@ -63,7 +57,6 @@
       </section>
 
       <section>
-        <!-- 占位邮箱，上线前必须替换成真实联系方式 -->
         <h2>六、联系我们</h2>
         <p>
           隐私相关的问题可以发邮件到 <a href="mailto:privacy@example.com">privacy@example.com</a>
@@ -72,7 +65,6 @@
       </section>
 
       <footer class="doc-foot">
-        <!-- 唯一出口：未登录访客回到登录页 -->
         <RouterLink class="back-link" to="/login">返回登录页</RouterLink>
       </footer>
     </article>

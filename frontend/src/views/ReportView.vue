@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// 训练报告页：路由参数 /report/:id 里的 id 就是训练会话 id。
-// 一次进页拿两份数据：评分 GET /evaluations/{id}（由 useTrainingReport 管）和会话详情
-// GET /training-sessions/{id}（对话、录音地址、表达指标 delivery、按题切片 segments 都在里面）。
-// 本文件自身只调三个接口：同题历史作答、上一场录像、转写修正。
 import { computed, onMounted, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -23,17 +19,12 @@ const route = useRoute()
 const { evaluation, messages, session, error, rescoring, loadReport, rescore } = useTrainingReport(() => String(route.params.id))
 
 interface Round { roundNo: number; question: string; answer: string; flags: readonly string[]; annotated: boolean }
-// 对话回放的数据源：reportAnswerTurns 会优先用 session.answerTurns（后端已配好的问答对），
-// 消息流断档时退化到从 messages 里推；annotated 表示这一轮有官方改写建议，列表里会标记出来。
 const rounds = computed<Round[]>(() => {
   return reportAnswerTurns(session.value, messages.value).map(turn => ({
     roundNo: turn.roundNo, question: turn.question, answer: turn.answer, flags: turn.flags,
     annotated: Boolean(evaluation.value?.suggestions.some(item => item.roundNo === turn.roundNo)),
   }))
 })
-// 表达节奏的建议是纯前端阈值规则（不是后端结论）：语速 >260 字/分算偏快、<120 偏慢，
-// 单次停顿 ≥3 秒算卡顿、停顿 ≥6 次算偏多、口头禅 ≥5 次提示替换。
-// 阈值写死在前端是有意的——这些只是提示文案，不参与评分，改文案不需要动后端。
 const deliveryAdvice = computed(() => {
   const raw = deliveryStats.value
   if (!raw) return [] as string[]
@@ -46,8 +37,6 @@ const deliveryAdvice = computed(() => {
   return tips
 })
 
-// 镜头表现来自后端在 delivery.vision 里塞的客观指标（出镜率/看镜头/头部稳定/亮度），
-// available=false 表示这场没做人脸分析（比如纯语音场、或视频分析失败），此时整块隐藏而不是显示 0。
 const visionStats = computed(() => {
   const raw = (session.value?.delivery as { vision?: Record<string, unknown> } | undefined)?.vision
   if (!raw || raw.available === false) return null
@@ -62,9 +51,6 @@ const visionStats = computed(() => {
 })
 
 
-// 点击停顿点跳到录音的对应秒数。播放器在 TrainingComparison 子组件内部，没有对外暴露句柄，
-// 所以这里用 querySelector 找同页的 video/audio 元素；找不到就静默返回（老报告可能没有录音）。
-// play() 需要用户手势，这里由点击触发所以是合法的，catch 只为忽略被浏览器拒绝的情况。
 function replaySeek(seconds: number): void {
   const media = document.querySelector<HTMLMediaElement>('.training-compare video, .training-compare audio, .replay-media')
   if (!media) return
@@ -84,8 +70,6 @@ const speechDuration = computed(() => {
   return Math.max(1, Math.round(session.value?.durationSeconds ?? raw?.durationSeconds ?? 0))
 })
 
-// 时间轴只画 ≥0.6 秒的停顿（更短的停顿画出来全是噪点），最多 12 个；
-// percent 用整场时长归一化，所以停顿点在时间轴上的位置与录音进度条一致。
 const pauseMarks = computed(() => {
   const pauses = (session.value?.delivery as unknown as { pauses?: Array<{ start: number; end: number; seconds: number }> } | undefined)?.pauses ?? []
   return pauses
@@ -99,9 +83,6 @@ interface SameQuestionAttempt { sessionId: string; startedAt: string; isCurrent:
 const attempts = shallowRef<Record<number, SameQuestionAttempt[]>>({})
 const attemptsLoading = shallowRef<number | null>(null)
 
-// 「同题对比」按需加载：GET /training-sessions/{id}/same-question/{roundNo}
-// -> { attempts: [{ sessionId, startedAt, isCurrent, question, answer, overallScore, channel }] }
-// 结果按轮次缓存（点第二次只是重新拉一遍，不会清空已有列表）；attemptsLoading 是单请求闸门。
 async function loadAttempts(roundNo: number): Promise<void> {
   if (attemptsLoading.value !== null) return
   attemptsLoading.value = roundNo
@@ -119,11 +100,6 @@ async function loadAttempts(roundNo: number): Promise<void> {
 
 // ① 行动计划：把报告里散落的建议压成三件事
 interface PlannedAction { title: string; detail: string; label: string; to: RouteLocationRaw }
-// 把报告里散落的建议压成最多三条可执行动作（按优先级取，不是全量罗列）：
-//  1) 最弱维度 + 该维度的证据 -> 去话术页改这一句；
-//  2) 出现 ≥3 次的口头禅 -> 回场景页再练一场；
-//  3) 第一条「空话改具体」的升级案例 -> 去话术页看全部改写。
-// 每条都带 to（路由对象），模板里直接当 RouterLink 的目标。
 const weeklyActions = computed<PlannedAction[]>(() => {
   const current = evaluation.value
   if (!current) return []
@@ -168,9 +144,6 @@ const weeklyActions = computed<PlannedAction[]>(() => {
 })
 
 // ② 逐题考察点：这一轮问的是什么维度、得分多少、证据里缺什么
-// 逐题考察点：优先用评分证据里的 dimension，其次用本场出题计划（questionPlan[roundNo-1]）的维度。
-// 维度名可能是中文（后端给的是中文标签），所以要先反查回 Scores 的 key 才能取分值；
-// 反查不到就返回 null，这一行不渲染，不猜一个分数出来。
 function roundRubric(roundNo: number): { dimension: string; score: number; note: string } | null {
   const current = evaluation.value
   if (!current) return null
@@ -195,8 +168,6 @@ const DIMS: Array<keyof Scores> = ['logic', 'relevance', 'correctness', 'concisi
 
 
 // T-04：逐题 STAR 完整度（启发式，只做提示，不参与评分）
-// 用四组关键词正则判断情境/任务/行动/结果有没有讲到，纯前端计算，不发请求；
-// 结果标识故意做得像「辅助提示」而不是「得分」，避免用户把它当评分依据。
 const STAR_PATTERNS: Array<[keyof StarCoverage, RegExp]> = [
   ['situation', /(当时|背景|项目|公司|团队|客户|业务|系统|平台|产品|部门|实习|学校|课程|比赛)/],
   ['task', /(负责|目标|需要|任务|要求|挑战|要解决|被安排|承担)/],
@@ -239,10 +210,6 @@ function starHint(answer: string): string {
 // V-04：同场景两次录像并排对比
 const compareSession = shallowRef<TrainingSession | null>(null)
 
-// 找「上一场同场景同通道、且有录像」的会话用于并排对比：
-// GET /training-sessions?size=40 拿最近 40 场（列表接口，payload 可能是数组也可能带 items），
-// 从中挑第一个 id 不同、sceneId 与 channel 相同、且有 recordingUrl 的。
-// 找不到就不显示对比区；任何失败都静默——对比是增强信息，不能影响报告本身。
 async function loadCompare(): Promise<void> {
   const current = session.value
   if (!current?.recordingUrl) return
@@ -265,8 +232,6 @@ async function loadCompare(): Promise<void> {
 const segments = computed(() => session.value?.delivery?.segments ?? [])
 const activeSegment = shallowRef(0)
 
-// 切到某一题的录像片段：改 src 后必须 load() 再 play()，否则浏览器还停在上一段的缓冲上。
-// 同样通过 querySelector 操作子结构里的 <video>，这里失败也不影响用户手动点播放。
 function playSegment(index: number): void {
   activeSegment.value = index
   const player = document.querySelector<HTMLVideoElement>('.segment-player video')
@@ -288,10 +253,6 @@ function startEdit(roundNo: number, text: string): void {
   editingText.value = text
 }
 
-// 人工修正转写（视频/语音场次）：PATCH /training-sessions/{id}/transcript/{roundNo} { text }
-// 只改文本，不自动重算分数；保存后重新 loadReport() 拿 delivery.rescoreRequired，
-// 页面据此显示「用新文本重新评分」的提示条（needsRescore）。
-// transcriptSaving 既防重复提交，也是按钮的 loading 态。
 async function saveTranscript(roundNo: number): Promise<void> {
   if (!session.value || transcriptSaving.value) return
   transcriptSaving.value = true
@@ -312,8 +273,6 @@ function confidenceLabel(value: number | null): string {
   return `置信度 ${Math.round(value * 100)}%`
 }
 
-// 四维分数按高低排序展示（眼睛先看最强的），weakestScore 取排序后的最后一项用于标「最弱维度」。
-// 空数组时 weakestScore 返回 0，不会因为 undefined 让模板报错。
 const orderedScores = computed(() => evaluation.value
   ? DIMS.map((key) => [key, Number(evaluation.value!.scores[key]) || 0] as [keyof Scores, number])
     .sort((a, b) => b[1] - a[1])
@@ -343,7 +302,6 @@ const styleLine = computed(() => evaluation.value?.styleTags?.join(' · ') ?? ''
 const scoreNotice = computed(() => evaluation.value?.scoreUnavailableReason ?? null)
 
 
-// 进页面串行加载：先报告（必需，失败会显示错误横幅），再补上一场录像（可选，内部已静默处理异常）。
 onMounted(async () => {
   try {
     await loadReport()
@@ -353,8 +311,6 @@ onMounted(async () => {
 </script>
 
 <template>
-  <!-- 报告页骨架（顺序）：标题 -> 质量与重新评分 -> 总分与四维 -> 下一步动作 -> 总评 -> 扣分证据 -->
-  <!-- 然后是：表达风险 -> 对话回放 -> 录像对比与按题回看 -> 转写修正 -> 自我复盘 -> 更多分析 -> 改写建议 -->
   <div class="page report-page">
     <header class="report-head">
       <div class="head-copy">
@@ -372,7 +328,6 @@ onMounted(async () => {
     <div v-if="!evaluation && !error" class="skeleton report-loading" />
 
     <template v-if="evaluation">
-      <!-- 评分可信度与「重新评分」入口（qualityStatus/degraded 由后端给，子组件负责文案） -->
       <EvaluationQuality :evaluation="evaluation" :pending="needsRescore" :rescoring="rescoring" @rescore="rescore" />
       <section class="hero">
         <div class="score">
@@ -385,12 +340,10 @@ onMounted(async () => {
             <span class="den">/ 100</span>
           </div>
           <p v-if="scoreNotice" class="score-notice">{{ scoreNotice }}</p>
-          <!-- 与上一次同场景成绩的差值：previousOverall 为 null 时整行不出现，不拿 0 兜底 -->
           <p v-if="overallDelta !== null" class="overall-delta" :class="{ up: overallDelta > 0, down: overallDelta < 0 }">
             {{ overallDelta === 0 ? '与上次持平' : overallDelta > 0 ? `比上次高 ${overallDelta} 分` : `比上次低 ${Math.abs(overallDelta)} 分` }}
           </p>
           <p v-if="styleLine" class="style-line">{{ styleLine }}</p>
-          <!-- degraded=true：这份是本地规则评分，如实说明并提供「重新用大模型评分」 -->
           <p v-if="evaluation.degraded" class="degraded">
             本报告由本地评分规则生成，未使用大模型语义评分。
             <button class="rescore" type="button" :disabled="rescoring" @click="rescore">
@@ -414,7 +367,6 @@ onMounted(async () => {
         </ul>
       </section>
 
-      <!-- 下一步怎么练：最多三条带跳转的动作，见 weeklyActions -->
       <section v-if="weeklyActions.length" class="actions-card panel">
         <header><h2>下一步怎么练</h2><span>按顺序做，别一次改所有问题</span></header>
         <ol>
@@ -434,10 +386,8 @@ onMounted(async () => {
         <p class="summary-text">{{ evaluation.summary }}</p>
       </section>
 
-      <!-- 扣分证据：维度 / 轮次 / 原文 / 引用句，点进去能落到「扣在哪一句」 -->
       <ScoreEvidencePanel :evaluation="evaluation" />
       <InterviewEvidencePanel v-if="evaluation.assessment" :assessment="evaluation.assessment" />
-      <!-- 专业内容核查：verdict=ERROR 表示答案里有事实或技术错误，需要纠正 -->
       <section v-if="evaluation.technicalChecks?.length" class="panel">
         <h2>专业内容核查</h2>
         <article v-for="check in evaluation.technicalChecks" :key="check.roundNo + check.quote">
@@ -446,7 +396,6 @@ onMounted(async () => {
         </article>
       </section>
 
-      <!-- 表达风险：只提醒不扣分（见文案），所以和四维分数分开呈现 -->
       <section v-if="evaluation.riskFlags?.length" class="panel risk-panel">
         <h2>表达风险</h2>
         <ul class="risk-list">
@@ -455,7 +404,6 @@ onMounted(async () => {
         <p class="risk-note">这些表达不计入分数，但容易让面试官感到被命令、被推责或过于绝对，下一场刻意避开。</p>
       </section>
 
-      <!-- 对话回放：每轮的问题/回答 + 考察点 + STAR 提示 + 同题历史对比 -->
       <section v-if="rounds.length" class="replay">
         <header class="replay-head">
           <h2>对话回放</h2>
@@ -472,7 +420,6 @@ onMounted(async () => {
                 <span v-if="roundRubric(round.roundNo)?.score" class="rubric-score">{{ roundRubric(round.roundNo)?.score }} / 5</span>
                 <span v-if="roundRubric(round.roundNo)?.note" class="rubric-note">{{ roundRubric(round.roundNo)?.note }}</span>
               </p>
-              <!-- 只有「经历型」题目才算 STAR：方案题/知识题用 STAR 衡量没有意义 -->
               <div v-if="isExperienceRound(round.roundNo)" class="star-row" :class="`star-${starScore(starOf(round.answer))}`">
                 <span class="star-label">STAR {{ starScore(starOf(round.answer)) }}/4</span>
                 <span v-for="key in (['situation','task','action','result'] as const)" :key="key" class="star-dot" :class="{ on: starOf(round.answer)[key] }">
@@ -482,7 +429,6 @@ onMounted(async () => {
               </div>
               <p v-if="round.flags.length" class="replay-flags">表达提醒：{{ round.flags.join('、') }}</p>
               <div class="attempt-row">
-                <!-- 按需请求同题历史（每个轮次单独加载并缓存，见 loadAttempts） -->
                 <button type="button" class="mini" :disabled="attemptsLoading === round.roundNo" @click="loadAttempts(round.roundNo)">
                   {{ attemptsLoading === round.roundNo ? '查找中…' : attempts[round.roundNo] ? '重新对比' : '同题对比' }}
                 </button>
@@ -508,7 +454,6 @@ onMounted(async () => {
       </section>
 
 
-      <!-- 同场景两次录像并排对比：previous-url 为 null 时组件内部只展示当前这一路 -->
       <TrainingComparison
         v-if="session"
         :session-id="session.id"
@@ -517,7 +462,6 @@ onMounted(async () => {
         :channel="session.channel"
       />
 
-      <!-- 按题回看：后端把整场录像切成了逐题片段（delivery.segments），点题号切 src -->
       <section v-if="segments.length" class="segments panel">
         <header><h2>按题回看</h2><span>每段只包含该题的回答，可逐题复盘</span></header>
         <ol class="segment-tabs">
@@ -533,7 +477,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 转写文本与人工修正：needsRescore 时顶部提示当前报告仍基于旧文本 -->
       <section v-if="transcript.length" class="transcript panel">
         <header>
           <h2>转写文本</h2>
@@ -563,11 +506,8 @@ onMounted(async () => {
         </ul>
       </section>
 
-      <!-- 自我复盘：子组件自己取/存复盘内容，出错时把文案回传给本页的错误横幅 -->
       <ReportSelfReview :session="session" :rounds="rounds" @error="error = $event" />
 
-      <!-- 更多分析默认折叠：表达节奏 / 岗位匹配 / 镜头表现三块 -->
-      <!-- 三块里有任一份数据才出现整块，避免空题目 -->
       <details v-if="deliveryStats || session?.jobMatch || visionStats" class="more-panel panel">
         <summary>
           <span>更多分析</span>
@@ -644,7 +584,6 @@ onMounted(async () => {
 
       </details>
 
-      <!-- 改写建议：原表达 / 建议改写 / 满分参考三段对照，并可跳到话术页深入改 -->
       <section v-if="evaluation.suggestions.length" class="suggestions">
         <header class="section-head">
           <h2 class="label">改写建议</h2>

@@ -11,23 +11,18 @@ const props = defineProps<{
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
-// 用原生 <dialog> + showModal()：自带焦点陷阱、Esc 语义和 ::backdrop，
-// 不必自己写遮罩与键盘处理；挂载即打开，所以父组件用 v-if 控制显隐。
 onMounted(() => dialog.value?.showModal())
 
-// busy（删除请求在途）时不允许取消，避免用户以为取消了但请求已发出。
 function cancel(): void {
   if (!props.busy) emit('cancel')
 }
 
-// 只有点在遮罩（事件目标就是 dialog 自身）时才关闭；点内部内容时 target 是子元素，不触发。
 function backdropClick(event: MouseEvent): void {
   if (event.target === event.currentTarget) cancel()
 }
 </script>
 
 <template>
-  <!-- 删除确认弹窗：文案明确列出会被一并删除的东西（对话、报告、派生的计划），确认后 emit('confirm') 由父页调删除接口 -->
   <dialog ref="dialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description" @cancel.prevent="cancel" @click="backdropClick">
     <p class="eyebrow">删除确认</p>
     <h2 id="delete-title">彻底删除这条训练记录？</h2>
@@ -37,7 +32,6 @@ function backdropClick(event: MouseEvent): void {
     <p v-if="error" class="dialog-error" role="alert">{{ error }}</p>
     <div class="actions">
       <button class="button secondary" type="button" :disabled="busy" @click="cancel">保留记录</button>
-      <!-- 危险操作不用 form 提交：走 emit 让父页控制接口与后续跳转，本组件保持纯展示 -->
       <button class="button danger" type="button" :disabled="busy" @click="emit('confirm')">{{ busy ? '正在删除…' : '确认彻底删除' }}</button>
     </div>
   </dialog>

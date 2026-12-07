@@ -9,23 +9,17 @@ import { api, errorMessage } from '@/lib/api'
 
 const route = useRoute()
 const router = useRouter()
-// 会话 id 直接来自路由参数，本页所有接口都挂在 /training-sessions/{id} 下
 const sessionId = String(route.params.id)
-// 会话状态机（加载/逐轮发送/结束/重开）交给 composable，本页只管编排 UI
 const training = useTrainingSession(sessionId)
 const jdInput = shallowRef('')
-// JD 请求的并发锁，同时驱动按钮的"生成中…/处理中…"文案
 const jdBusy = shallowRef(false)
 
-// 提交目标岗位 JD：生成本场考察点。校验/锁全在前置判断里，任一条不满足直接不发请求
 async function applyJd(): Promise<void> {
   const text = jdInput.value.trim()
-  // 四个门：长度不足会浪费一次模型调用；conditionsEditable 是后端给的条件锁；sending 期间也不许改题目
   if (text.length < 20 || jdBusy.value || !conditionsEditable.value || training.sending.value) return
   jdBusy.value = true
   pageError.value = ''
   try {
-    // POST /training-sessions/:id/jd，body { jd_text }；成功后清空输入并重载会话，拿到新的 questionPlan / questionTotal
     await api.post(`/training-sessions/${sessionId}/jd`, { jd_text: text })
     jdInput.value = ''
     await training.load()
@@ -36,12 +30,10 @@ async function applyJd(): Promise<void> {
   }
 }
 
-// 移除 JD：只允许在条件未锁死时执行，避免中途改变已出好的题
 async function clearJd(): Promise<void> {
   if (!conditionsEditable.value || jdBusy.value || training.sending.value) return
   jdBusy.value = true
   try {
-    // DELETE /training-sessions/:id/jd 无 body；成功后重新加载，让考察点与匹配度卡片回退
     await api.delete(`/training-sessions/${sessionId}/jd`)
     await training.load()
   } catch (reason) {
@@ -51,69 +43,50 @@ async function clearJd(): Promise<void> {
   }
 }
 const loading = shallowRef(true)
-// 结束请求进行中：出报告是慢接口，期间要锁住发送与重复结束
 const finishing = shallowRef(false)
 const clearingResume = shallowRef(false)
 const pageError = shallowRef('')
-// 已发起结束：用于离开页面钩子的幂等判断和返回链接文案
 const finishRequested = shallowRef(false)
-// 输入方式由 query 决定，非 voice 一律按文字处理
 const inputMode = shallowRef<'text' | 'voice'>(route.query.mode === 'voice' ? 'voice' : 'text')
-// 计划上下文：优先用会话上的，缺失时回退到 query（直接带链接进入的场景）
 const planId = computed(() => training.session.value?.planId ?? String(route.query.planId ?? ''))
 const taskKey = computed(() => training.session.value?.taskKey ?? String(route.query.taskKey ?? ''))
-// 迁移测评（用新题检验旧能力）与普通训练在出题、辅助、计划勾选上规则不同，先立一个开关
 const isTransfer = computed(() => training.session.value?.assessmentContext?.purpose === 'TRANSFER')
-// 条件锁：以后端下发的 conditionsEditable 为准；老接口没有该字段时按"进行中 + 尚未开始第一轮 + 非迁移"本地推断
 const conditionsEditable = computed(() => training.session.value?.conditionsEditable
   ?? (training.session.value?.status === 'ACTIVE' && training.session.value.currentRound === 0 && !isTransfer.value))
-// 锁定时给用户的解释文案，同样优先后端原因，其次本地兜底
 const conditionsLockedReason = computed(() => training.session.value?.conditionsLockedReason
   || '本场岗位和题目已固定；如需调整，请开始新的训练。')
-// 属于某条计划任务的场次：结束后由计划侧勾任务，所以本轮不额外生成新计划
 const isPlanTask = computed(() => !isTransfer.value && Boolean(planId.value && taskKey.value))
 // 提前结束可生成总结；计划任务达标仍要求至少 6 轮。
-// 计划任务达标轮数下限：未达标也能提前结束看总结，但任务保持未完成
 const planMinRounds = 6
-// 还差几轮达标（已达标则恒为 0）
 const roundsLeft = computed(() => Math.max(0, planMinRounds - (training.session.value?.currentRound ?? 0)))
-// 后端阶段码翻成中文标签，未知阶段统一显示"训练进行中"
 const stageLabel = computed(() => ({ OPENING: '情景开场', DISCOVERY: '深入追问', CHALLENGE: '情景应对', CLOSING: '沟通收尾' }[training.session.value?.stage ?? 'OPENING'] ?? '训练进行中'))
 
-// 离开页面的收尾：会话已结束（本地标记或后端状态）就不再触发丢弃逻辑，避免重复调用
 const { leaving } = useInterviewExit(() => sessionId, () => finishRequested.value || training.session.value?.status === 'FINISHED', message => { pageError.value = message })
 
-// 首屏只加载会话详情；失败落到页面错误条，同时结束 skeleton
 onMounted(async () => {
   try { await training.load() } catch (reason) { pageError.value = errorMessage(reason) }
   finally { loading.value = false }
 })
 
-// 结束并出报告：finishing 防重复点击，finishRequested 先置位以免离开钩子把本场当成"中途丢弃"
 async function finish() {
   if (finishing.value) return
   finishing.value = true
   finishRequested.value = true
   pageError.value = ''
   try {
-    // create_plan 参数取反：计划任务的场次不再新建计划，避免同一目标堆出重复计划
     await training.finish(!isPlanTask.value)
-    // 报告页按会话 id 路由，成功后再跳，失败则留在当前页显示错误
     await router.push(`/report/${sessionId}`)
   } catch (reason) { pageError.value = errorMessage(reason) }
   finally { finishing.value = false }
 }
 
-// 发送一轮回答：composable 内部是乐观插入 + 并发闸门，这里只额外处理"最后一轮"的收尾
 async function send(content: string) {
   await training.send(content)
-  // 状态机衔接：后端在最后一轮把会话置为 FINISHED，但报告仍需显式调用 finish 才会生成
   if (training.session.value?.status === 'FINISHED') {
     await finish()
   }
 }
 
-// 同场景重开：拿到新会话 id 后用 replace 跳转，避免"返回"回到旧场次
 async function restart() {
   try {
     const id = await training.restart()
@@ -121,14 +94,12 @@ async function restart() {
   } catch (reason) { pageError.value = errorMessage(reason) }
 }
 
-// 清除本场简历文字：不可恢复，先二次确认；只解绑简历，不删已有对话
 async function clearResume(): Promise<void> {
   if (!training.session.value?.resumeFilename || clearingResume.value) return
   if (!window.confirm('清除本次面试的简历文字？之后的提问将不再参考简历。已生成的对话仍保留，如需一并删除请到训练记录中彻底删除会话。')) return
   clearingResume.value = true
   pageError.value = ''
   try {
-    // DELETE /training-sessions/:id/resume：成功重载会话，让简历条与后续提问提示同步消失
     await api.delete(`/training-sessions/${sessionId}/resume`)
     await training.load()
   } catch (reason) { pageError.value = errorMessage(reason) }
@@ -150,7 +121,6 @@ async function clearResume(): Promise<void> {
       <template v-if="roundsLeft > 0">计划任务还差 {{ roundsLeft }} 轮达标。可以提前结束查看本次总结，未达标时任务保持未完成。</template>
       <template v-else>已满足计划的 {{ planMinRounds }} 轮要求，可以结束并自动勾掉这项任务。</template>
     </div>
-    <!-- 场景设置折叠区：JD、考察点、简历都放在 details 内，展开才看到细节 -->
     <details class="setup">
       <summary>场景设置 <span>{{ inputMode === 'voice' ? '语音面试' : '文字面试' }}<template v-if="training.session.value?.questionTotal"> · 必问题 {{ training.session.value.questionCovered }}/{{ training.session.value.questionTotal }}</template></span></summary>
     <div class="mode-bar">
@@ -171,7 +141,6 @@ async function clearResume(): Promise<void> {
       </details>
     </div>
     <p v-if="training.session.value && !conditionsEditable" class="model-notice">{{ conditionsLockedReason }}</p>
-    <!-- JD/简历匹配度卡片；degraded 表示模型不可用，分数来自本地规则估算 -->
     <div v-if="training.session.value?.jobMatch" class="match-card">
       <header>
         <div class="score"><strong>{{ training.session.value.jobMatch.score }}</strong><span>/100 匹配度</span></div>
@@ -198,7 +167,6 @@ async function clearResume(): Promise<void> {
       </div>
     </div>
 
-    <!-- 必问题清单：用 coveredQuestionIndexes 精确标已问过的题，缺失时退化为按数量截断 -->
     <div v-if="training.session.value && training.session.value.questionPlan?.length" class="plan-card">
       <details>
         <summary>本场必问题 · {{ training.session.value.questionPlan.length }} 个</summary>
@@ -222,16 +190,13 @@ async function clearResume(): Promise<void> {
       <div><strong>简历定制面试已开启</strong><span>{{ training.session.value.resumeFilename }} · 面试官会参考其中的真实项目和技术经历</span></div>
       <button type="button" :disabled="clearingResume" @click="clearResume">{{ clearingResume ? '清除中…' : '清除简历内容' }}</button>
     </div>
-    <!-- 首题降级提示：模型不可用时用本地模板垫一题，后续轮次仍会重试大模型 -->
     <div v-if="training.session.value?.resumeOpeningDegraded" class="model-notice">首题由本地模板生成；请检查大模型配置。后续对话会继续尝试使用大模型结合简历追问。</div>
     </details>
 
-    <!-- 页面级错误与 composable 内部错误合并展示，页面自己的优先 -->
     <div v-if="pageError || training.error.value" class="error-banner">{{ pageError || training.error.value }}</div>
     <div v-if="training.degraded.value" class="model-notice">本轮由本地教练模板接续。请确认模型服务状态；这轮内容仍可继续训练。</div>
     <div v-if="finishing" class="model-notice">正在生成四维评分，请稍候；报告通常比单轮对话需要更长时间。</div>
     <div v-if="loading" class="panel skeleton dialogue-loading" />
-    <!-- 对话主体：sending 时把"结束中"也算进去，统一锁输入；finished 后只允许查看报告 -->
     <DialoguePanel
       v-else-if="training.session.value"
       :session-id="training.session.value.id"

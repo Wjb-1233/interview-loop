@@ -64,40 +64,31 @@ async def purge_user_rows(session: AsyncSession, user: User, session_ids: list[s
         ids_statement = select(Evaluation.id).where(
             or_(Evaluation.user_id == user.id, Evaluation.session_id.in_(session_ids))
         )
-    # 先把 id 集合取回内存，再按 id 删除，绕开上面的限制
     evaluation_ids = list((await session.scalars(ids_statement)).all())
 
-    # 先删证据再删评分，避免留下悬空外键
     if evaluation_ids:
         await session.execute(
             delete(EvaluationEvidence).where(EvaluationEvidence.evaluation_id.in_(evaluation_ids))
         )
         await session.execute(delete(Evaluation).where(Evaluation.id.in_(evaluation_ids)))
 
-    # 会话级从属数据按 session_id 批量删除
     if session_ids:
         await session.execute(delete(Message).where(Message.session_id.in_(session_ids)))
         await session.execute(
             delete(ResumeContext).where(ResumeContext.session_id.in_(session_ids))
         )
 
-    # 会话主干最后删，保证子表已先被清理
     await session.execute(delete(TrainingSession).where(TrainingSession.user_id == user.id))
-    # 其余只按 user_id 归属的独立子表统一批删
     for model in OWNED_TABLES:
         await session.execute(delete(model).where(model.user_id == user.id))
 
 
-# 注销账号：校验 -> 清文件 -> 清库 -> 删用户，最后统一提交
 async def delete_account(session: AsyncSession, user: User, password: str) -> None:
-    # 演示账号先拦下，否则演示环境会被清空
     if user.email in DEMO_EMAILS:
         raise AppError(403, "DEMO_ACCOUNT_PROTECTED", "演示账号不能注销")
-    # 二次确认密码，防止凭已登录态误删
     if not verify_password(password, user.password_hash):
         raise AppError(403, "PASSWORD_INVALID", "密码不正确，未注销")
 
-    # 需要先拿到会话，才能连带清理录像与切片文件
     sessions = (
         await session.scalars(
             select(TrainingSession).where(TrainingSession.user_id == user.id)
@@ -106,15 +97,12 @@ async def delete_account(session: AsyncSession, user: User, password: str) -> No
 
     # 先删文件再删库：库删了之后就找不到这些文件了
     for item in sessions:
-        # 删单个文件失败不阻塞注销，storage.remove 内部已容错
         storage.remove(item.recording_path)
-        # 切片文件名记录在 delivery.segments 里，逐个清理
         for segment in (item.delivery or {}).get("segments") or []:
             name = segment.get("file")
             if name:
                 storage.remove(name)
 
-    # 事务边界：子表与用户行清理完后一次提交，中途异常则整体回滚
     await purge_user_rows(session, user, [item.id for item in sessions])
     await session.delete(user)
     await session.commit()

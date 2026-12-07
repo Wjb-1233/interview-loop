@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// 语音/视频面试室：整条实时链路的宿主。
-// 职责分层（读这个文件时按这个顺序看）：
-//  1) 传输：POST /voice/ws-ticket 换短时票据 -> WebSocket（/voice/ws 或 /voice/ws/pipeline）；
-//  2) 上行：getUserMedia 采麦克风 -> ScriptProcessor 重采样到 16k -> 每 20ms 一帧发给后端；
-//  3) 下行：音频帧交给 useInterviewPlayback 播放，JSON 事件在这里解析成「轮次」；
-//  4) 收尾：结束面试时把本地轮次 + 录音交给 useInterviewSubmission 上传并出报告。
-// 只有视频模式才连数字人（AvatarPresenter），因为数字人的口型要靠播放音轨驱动。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { Hand, Maximize2, Mic, Minimize2, PhoneOff, RotateCcw } from 'lucide-vue-next'
 
@@ -17,13 +10,8 @@ import { useInterviewSubmission } from '@/composables/useInterviewSubmission'
 import { api, errorMessage } from '@/lib/api'
 import type { ApiEnvelope, Scene } from '@/lib/types'
 
-// 房间状态机：connecting（建连/授权中）-> live（可对话）-> saving（正在上传+评分）-> error（终态，可重试）。
-// 单向推进，出错一律进 error 并附可执行原因，不存在「静默失败」。
 type RoomPhase = 'connecting' | 'live' | 'error' | 'saving'
-// 双引擎：doubao=后端转接的托管实时语音（JSON+base64），pipeline=本地语音管线（裸 PCM 二进制帧）。
-// 两者协议不同，下面 handleEvent / 上行发送都要按引擎分支。
 type Engine = 'doubao' | 'pipeline'
-// 麦克风失败原因分类，决定给用户哪一段引导文案（权限/没有设备/被占用/不支持）。
 type MicIssue = '' | 'permission' | 'device' | 'busy' | 'unsupported'
 
 const props = defineProps<{
@@ -36,12 +24,8 @@ const props = defineProps<{
   exitError?: string
 }>()
 
-// ended：报告已生成，父页据此跳 /report/{id}；prepared：会话 id 已就绪（父页可以用它做退出清理）；
-// finishing：开始收尾（父页可以借此禁用其它入口）。failed 当前未使用，保留给父页兜底展示。
 const emit = defineEmits<{ ended: [sessionId: string]; prepared: [sessionId: string]; finishing: []; failed: [message: string]; switchVoice: [] }>()
 
-// effectiveEngine 是「当前实际在用」的引擎，可能与 props.engine 不同：
-// 标准引擎连不上时 maybeFallback 会把它改成 pipeline。
 const status = shallowRef<RoomPhase>('connecting')
 const effectiveEngine = shallowRef<Engine>(props.engine)
 const attemptId = shallowRef(props.preparedSessionId ?? '')
@@ -67,8 +51,6 @@ const preview = ref<HTMLVideoElement | null>(null)
 const roomElement = useTemplateRef<HTMLElement>('roomElement')
 const immersive = shallowRef(true)
 const avatar = useTemplateRef<InstanceType<typeof AvatarPresenter>>('avatar')
-// 播放层只管出声；这里给的两个回调把「正在说话/说完了」映射回本组件的 turnState，
-// 于是「面试官说完才轮到用户」这件事由播放事件驱动，而不是靠固定延时猜。
 const { speakerActive, replayActive, playPcm, playPcmBinary, replaySpeech, stopPlayback, disposePlayback, playbackExpired, resumePlayback, preparePlayback } = useInterviewPlayback(
   () => avatar.value,
   () => { turnState.value = 'speaking' },
@@ -84,8 +66,6 @@ const micDevices = computed<Array<'camera' | 'microphone'>>(() =>
   isVideo.value ? ['camera', 'microphone'] : ['microphone'],
 )
 
-// 本地轮次记录：每轮 { 问题, 回答, 回答在录音里的起止毫秒 }。
-// 结束面试时整份交给后端，后端据此把录音切到轮次上；所以即便 WS 中途出问题，已完成的轮次也不会丢。
 const turns = shallowRef<Array<{ question: string; answer: string; startMs?: number; endMs?: number }>>([])
 let wsTicket = ''
 let lastAnswer = ''
@@ -98,8 +78,6 @@ let pendingTiming: { startMs: number; endMs: number } | null = null
 /** 等形象的硬上限：比 Simli 的 8 秒建连超时多 1 秒；超时按失败处理并报出原因。 */
 const AVATAR_WAIT_MS = 25000
 
-// 传输与采集的非响应式句柄（不需要触发渲染，用普通变量即可）。
-// pending 是重采样后的余数缓冲：每次只发整 320 样本，不足一帧的尾巴留到下次，避免帧不对齐产生杂音。
 let socket: WebSocket | null = null
 let audioContext: AudioContext | null = null
 let micStream: MediaStream | null = null
@@ -143,9 +121,6 @@ const statusLabel = computed(() => {
 function instructions(): string { return interviewContext.value?.instructions ?? '你是一名中文面试官，每轮只问一个问题，围绕本场岗位与经历追问。' }
 function openingLine(): string { return interviewContext.value?.openingLine ?? props.scene?.openingLine ?? '你好，请先做个自我介绍。' }
 
-// 拼 WebSocket 地址。WS 握手带不了 Authorization 头，所以鉴权靠短时 ticket 放 query（见 fetchTicket）。
-// 两个端点协议不同：/voice/ws 是标准引擎；/voice/ws/pipeline 额外带 depth/sessionId/sceneId，
-// 因为本地管线自己要做出题与追问，需要知道是哪场会话、挖多深。
 function wsUrl(): string {
   const base = import.meta.env.VITE_API_BASE ?? '/api/v1'
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -160,8 +135,6 @@ function wsUrl(): string {
   return `${scheme}://${location.host}${base}/voice/ws?${query.toString()}`
 }
 
-// POST /voice/ws-ticket -> { ticket, expiresIn }：一次性、短时的 WS 票据。
-// 返回 false（而不是抛出）让调用方统一 fail()，因为失败文案是「重新连接」而不是错误详情。
 async function fetchTicket(): Promise<boolean> {
   try {
     const issued = await api.post<ApiEnvelope<{ ticket: string; expiresIn: number }>>('/voice/ws-ticket')
@@ -185,12 +158,6 @@ function toBase64(buffer: ArrayBuffer): string {
 
 
 
-// 下行 JSON 事件的唯一解析点。两条协议同一个函数，靠 effectiveEngine 分支：
-//  - pipeline：user（转写完成）-> assistant_delta（流式文字）-> assistant_end（本轮结束）
-//  - doubao：transcription.delta/completed -> response.output_text.done，音频走 output_audio.delta
-// turnState 推进链：idle -> heard（收到回答）-> thinking -> speaking（面试官开口）-> idle。
-// 每轮结束才把 { question, answer, timing } 推进 turns，因为要等「下一个问题」确定当前问题是哪一句。
-// lastQuestion 记录的是上一句 AI 回复：第一次是开场白，之后是上一轮生成的追问。
 function handleEvent(raw: string): void {
   let event: Record<string, unknown>
   try {
@@ -231,7 +198,6 @@ function handleEvent(raw: string): void {
   }
   if (type === 'session.created') {
     // 一接通就让面试官先开口，用户听到问题再回答
-    // 本地管线不返回音频，文字由前端交给浏览器 TTS 播；所以开场白在这里主动推给管线
     socket?.send(JSON.stringify({ type: 'speech_text_buffer.commit', text: openingLine() }))
   }
   if (type.endsWith('transcription.delta')) {
@@ -271,9 +237,6 @@ function handleEvent(raw: string): void {
 }
 
 /** 数字人是视频面试的唯一形象来源：连不上就带着具体原因停下，不再“没有形象也照常开始”。 */
-// 等数字人建连，但必须有硬超时：Promise.race 的对手是一个 timeout Promise，
-// 否则 Simli 卡在建连阶段时整个房间会一直停在「正在接通」。超时后把「为什么失败」写进 avatarFailure，
-// 上层用具体原因（而不是「连接失败」）告诉用户该怎么办。
 async function waitAvatar(): Promise<boolean> {
   const handle = avatar.value
   if (!handle) { avatarFailure.value = '数字人组件未挂载，请刷新页面后重试'; return false }
@@ -297,9 +260,6 @@ function onAvatarUnavailable(detail: string): void {
   avatarNotice.value = `在线数字人已断开：${detail}。面试可以继续，画面不会自动恢复。`
 }
 
-// 一次完整的建连流程（也用于「重新连接」）：清状态 -> 等数字人 -> 检查语音服务 -> 换票据 -> 连 WS ->
-// 授权麦克风。每步之间都判 seq/disposed，因为重连可能在上一步还悬着时又发起。
-// sessionSeq 是竞态守卫：只有最新一轮 start() 的结果才允许改界面状态。
 async function start(): Promise<void> {
   if (disposed) return
   closing = false
@@ -343,15 +303,11 @@ async function start(): Promise<void> {
     }
     if (disposed || seq !== sessionSeq) return
 
-    // 建连前先确认后端配了语音服务（GET /voice/status -> { enabled, voice }），
-    // 否则会连上去再被踢下来，用户看到的是一条看不懂的关闭码。
     socket = new WebSocket(wsUrl())
     // 本地管线回的是裸 PCM 二进制帧；不收成 ArrayBuffer 就没法播放
     socket.binaryType = 'arraybuffer'
     socket.onopen = async () => {
       if (seq !== sessionSeq) return
-      // 标准引擎要在 onopen 后主动 session.create 声明模型、人设与音频格式；
-      // 采样率必须与后端一致（输入 16k / 输出 24k），否则声音会变调。
       if (effectiveEngine.value === 'doubao') {
         reply.value = openingLine() // 保留开场问题供重听和评分使用，不在面试画面展示。
         socket?.send(
@@ -394,8 +350,6 @@ async function start(): Promise<void> {
       if (seq !== sessionSeq) return
       if (!maybeFallback()) fail('连接语音服务失败')
     }
-    // 非主动关闭才处理：closing 标记正常收尾（stopAndReport/dispose 里置 true），
-    // 否则按关闭码翻译成用户能执行的原因；服务端 reason 里有可读文案时优先用它。
     socket.onclose = (event) => {
       if (closing || seq !== sessionSeq) return
       micOn.value = false
@@ -460,9 +414,6 @@ function fail(message: string): void {
   disposeRoomTransport()
 }
 
-// 房间的 1 秒心跳：倒计时、恢复被浏览器挂起的 AudioContext、兜底把卡住的 speaking 状态复位、
-// 统计静音秒数（连续 8 秒没有电平就提示「确认麦克风没静音」）、到点自动收尾。
-// 全都放在一个 interval 里而不是多个，卸载时只要清一个句柄。
 function beginCountdown(): void {
   if (countdown) clearInterval(countdown)
   countdown = setInterval(() => {
@@ -503,11 +454,6 @@ const micSteps = computed<string[]>(() => {
   ]
 })
 
-// 申请设备 + 建上行音频链路。几个关键点：
-//  - echoCancellation/noiseSuppression 必开，否则面试官的声音会被自己的麦克风录回去；
-//  - 20 秒拿不到授权就报错：浏览器有时既不弹窗也不回调，用户会以为页面卡死；
-//  - 授权过程中可能已经切走（mediaSeq 变了），此时要把刚拿到的轨道 stop 掉，别让摄像头灯一直亮；
-//  - ScriptProcessor 每帧 1024 样本，重采样到 16k 后按 320 样本（=20ms）切帧发送，这是后端 ASR 的帧要求。
 async function startMic(): Promise<void> {
   const mediaSeq = sessionSeq
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -590,8 +536,6 @@ async function startMic(): Promise<void> {
   micOn.value = true
 }
 
-// 线性插值重采样（浏览器采样率常见 44.1k/48k，后端要 16k）。
-// 选线性而不是 OfflineAudioContext：每 1024 样本同步算一遍，够快且不需要 async，能直接在 onaudioprocess 里用。
 function resample(input: Float32Array, from: number, to: number): Float32Array {
   if (Math.abs(from - to) < 1) return input
   const ratio = from / to
@@ -607,11 +551,6 @@ function resample(input: Float32Array, from: number, to: number): Float32Array {
   return output
 }
 
-// 结束并出报告。先把「还在识别中的半句」补成最后一轮（pendingAnswer），否则用户说完最后一句就点结束会丢内容。
-// 只有一轮都没有时才拒绝（并提示可以直接退出，不会留记录）。
-// 上传只在第一次做：uploadedSessionId 已被 useInterviewSubmission 记住，
-// 所以「报告生成失败 -> 重试」不会重复上传一份录音。
-// 顺序很重要：先关 socket 再 finishRecording()——等 MediaRecorder 的 stop 事件拿到完整文件后才上传。
 async function stopAndReport(timeUp = false): Promise<void> {
   if (status.value === 'saving') return
   const pendingAnswer = (lastAnswer || partialAnswer).trim()
@@ -661,8 +600,6 @@ function replayQuestion(): void {
   replaySpeech((reply.value || lastQuestion || openingLine()).trim())
 }
 
-// 打断面试官：两个引擎的取消指令不同（本地管线发一个空二进制帧当哨兵），
-// 然后立刻停播并复位状态，不等后端回执——用户按下就该安静。
 function interrupt(): void {
   if (effectiveEngine.value === 'pipeline') {
     socket?.send(new ArrayBuffer(0))
@@ -725,9 +662,6 @@ function selfInsets(rect: DOMRect): { top: number; bottom: number } {
   return { top: SELF_PAD + intrude('.video-toolbar'), bottom: SELF_PAD + intrude('.room-controls') }
 }
 
-// 量出小窗的可活动范围：舞台尺寸、目标宽高（16:10）、四边边界。
-// 边界里扣掉工具栏/控制条占用的高度（selfInsets），这样小窗永远不会盖住按钮。
-// 舞台还没布局好（宽高 <40）时返回 null，调用方直接跳过，不做错误的第一次定位。
 function measureSelf(): SelfBounds | null {
   const stage = selfStage()
   if (!stage) return null
@@ -747,8 +681,6 @@ function measureSelf(): SelfBounds | null {
   }
 }
 
-// 把归一化坐标换算回像素并夹取到合法范围。窗口缩放、进出沉浸、切换大小都走这一个函数，
-// 所以位置永远不会因为容器变化而跑到屏幕外。
 function layoutSelf(): void {
   const bounds = measureSelf()
   if (!bounds) return
@@ -891,9 +823,6 @@ watch(immersive, () => {
   void nextTick(() => { layoutSelf(); watchSelfStage() })
 });
 
-// 房间级键盘处理：S 切换小窗大小（不依赖焦点在哪个元素）；沉浸模式下 Esc 退出。
-// Tab 焦点循环是手写的：沉浸模式把房间 Teleport 到 body，浏览器原生焦点顺序会把焦点跑到背后的页面上，
-// 所以在首/末控件之间手动 wrap。
 function onRoomKeydown(event: KeyboardEvent): void {
   if (!isVideo.value) return
   if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -916,9 +845,6 @@ function onRoomKeydown(event: KeyboardEvent): void {
   }
 }
 
-// 统一释放传输与采集资源（重连、失败、卸载都调它）：自增 sessionSeq 让所有在途回调失效，
-// 停录制、断处理器与音源、关 AudioContext、停轨道、释放播放层、断开数字人。
-// 必须幂等——可能被 dispose 与 stopAndReport 的 finally 各调一次。
 function disposeRoomTransport(): void {
   sessionSeq++
   endMicWaiting()
@@ -957,9 +883,6 @@ onMounted(async () => {
     }
   }
   try {
-    // 父页已经准备好会话（preparedSessionId）就直接用；
-    // 否则自己 prepare 一次：POST /training-sessions/prepare（FormData：sceneId/channel/evidenceDriven/depth/duration）
-    // 拿 sessionId。如果请求返回时组件已经卸载，就把刚建的会话 discard 掉，不留垃圾场次。
     if (!attemptId.value) {
       const form = new FormData()
       form.append('sceneId', props.scene?.id ?? '')
@@ -975,9 +898,6 @@ onMounted(async () => {
       attemptId.value = prepared
     }
     emit('prepared', attemptId.value)
-    // GET /training-sessions/{id}/interview-context -> { instructions, openingLine, minimumRounds }
-    // 后端按场景人设 + 简历生成面试官人设与开场白；拿不到时下面还有本地兜底（instructions()/openingLine()）。
-    // 先 emit('prepared') 再拉 context：让父页尽早拿到 sessionId 以便注册退出清理。
     interviewContext.value = (await api.get<ApiEnvelope<{ instructions: string; openingLine: string; minimumRounds?: number }>>(`/training-sessions/${attemptId.value}/interview-context`)).data.data
     if (disposed) return
     await start()
@@ -992,8 +912,6 @@ async function discardEmptyAttempt(): Promise<void> {
   try { await api.post(`/training-sessions/${id}/discard`) } catch { /* 退出清理是尽力而为，后端还有兜底脚本 */ }
 }
 
-// 卸载：置 disposed 阻止在途回调继续改状态，断开 ResizeObserver，释放传输，
-// 再尽力 discard 掉「一轮都没答」的占位会话（见 discardEmptyAttempt）。
 onBeforeUnmount(() => {
   disposed = true
   selfObserver?.disconnect()
@@ -1003,7 +921,6 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- 视频沉浸模式下 Teleport 到 body 做全屏遮罩（要盖住 App 外壳），非沉浸模式留在原位 -->
   <Teleport to="body" :disabled="!isVideo || !immersive">
   <section
     ref="roomElement"
@@ -1015,7 +932,6 @@ onBeforeUnmount(() => {
     tabindex="-1"
     @keydown="onRoomKeydown"
   >
-    <!-- 视频工具条：连接状态灯 + 场景名 + 沉浸模式开关（Esc 也可退出，见 onRoomKeydown） -->
     <header v-if="isVideo" class="video-toolbar">
       <span class="call-label"><i :class="{ connected: status === 'live' }" aria-hidden="true" />{{ statusLabel }}</span>
       <span class="room-title">{{ scene?.title ?? '模拟面试' }}</span>
@@ -1025,10 +941,7 @@ onBeforeUnmount(() => {
       </button>
     </header>
     <div class="room-stage">
-      <!-- 舞台：视频模式=数字人画面 + 右下角可拖动的自己画面；语音模式=头像与波形 -->
       <template v-if="isVideo">
-        <!-- 数字人：active 期间才建连；speaking/listening 驱动口型与倾听动效 -->
-        <!-- @unavailable 是中途掉线：只提示、不中断面试（见 onAvatarUnavailable） -->
         <AvatarPresenter ref="avatar" :active="status === 'live' || status === 'connecting'" :speaking="interviewerSpeaking" :listening="interviewerListening" @unavailable="onAvatarUnavailable" />
         <div class="room-overlay">
           <span class="badge">模拟面试官</span>
@@ -1041,8 +954,6 @@ onBeforeUnmount(() => {
             <small role="status">{{ liveStatus }}</small>
           </div>
         </div>
-        <!-- 我的摄像头小窗：指针拖拽 + 松手吸附四角 + 双击复位 + 方向键微调 + S 键换大小 -->
-        <!-- 位置用归一化比例记忆在 localStorage（yanjie:selfPreviewPos），换屏幕尺寸也不会跑偏 -->
         <div
           ref="selfPreview"
           class="self-preview"
@@ -1076,7 +987,6 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <template v-else>
-        <!-- 语音模式舞台：没画面，用涟漪动画 + 电平条证明「系统在听」 -->
         <div class="voice-stage">
           <span class="voice-avatar">{{ (scene?.roleName ?? '面')[0] }}</span>
           <strong>{{ scene?.roleName ?? 'AI 面试官' }}</strong>
@@ -1094,12 +1004,10 @@ onBeforeUnmount(() => {
 
     <p v-if="!isVideo" class="voice-note">语音面试不显示文字气泡；转写只在后台用于生成评分报告。</p>
 
-    <!-- 引擎自动降级提示（标准引擎连不上 -> 已切换本地管线，见 maybeFallback） -->
     <p v-if="fallbackNotice" class="fallback">{{ fallbackNotice }}</p>
     <p v-if="exitError" class="room-error" role="alert">{{ exitError }}</p>
     <p v-if="avatarNotice" class="room-error" role="status">{{ avatarNotice }}</p>
 
-    <!-- 错误块：错误原因 + 麦克风三步引导 + 按情况给出「重试生成报告 / 重新申请权限 / 重新连接 / 改用语音」 -->
     <div v-if="error" class="room-error-block" role="alert">
       <p class="room-error">{{ error }}</p>
       <ol v-if="micSteps.length && !showMicGuide" class="room-steps">
@@ -1115,7 +1023,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 底部控制条：直接退出 / 重听问题 / 打断 / 结束面试（结束=按已有作答生成报告） -->
     <div class="room-controls">
       <RouterLink class="button secondary" to="/scenes">{{ reportPending ? '返回场景' : '直接退出' }}</RouterLink>
       <button class="button secondary" type="button" :disabled="status !== 'live'" @click="replayQuestion"><RotateCcw v-if="isVideo" :size="15" aria-hidden="true" />重听问题</button>
@@ -1128,7 +1035,6 @@ onBeforeUnmount(() => {
     </div>
     <p class="mic-state">{{ reportPending ? '本次面试已结束，报告会保留在训练记录中。' : '直接退出不保留记录；结束面试按已有作答生成总结。' }}</p>
 
-    <!-- 授权交互：waiting=已发出请求等系统弹窗；denied=被拒后给站点设置引导（浏览器不会再弹第二次） -->
     <PermissionDialog v-if="micWaiting" variant="waiting" :devices="micDevices" />
     <PermissionDialog v-if="showMicGuide" variant="denied" :devices="micDevices" @retry="retryMic" @close="showMicGuide = false" />
   </section>

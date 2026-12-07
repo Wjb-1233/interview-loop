@@ -14,7 +14,6 @@ import { computed } from 'vue'
 
 interface Option { value: string; label: string; hint?: string }
 
-// 受控下拉：组件不持有选中态，只读 modelValue、只回抛 update:modelValue，写不写由父组件的 v-model 决定
 const props = withDefaults(defineProps<{
   modelValue: string
   options: Option[]
@@ -26,30 +25,23 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
-// 由值反查展示文案；modelValue 不在选项里（如后端下发但已下线的枚举值）时回退成占位符
 const selectedLabel = computed(() => props.options.find((item) => item.value === props.modelValue)?.label ?? '')
 </script>
 
 <template>
-  <!-- reka-ui 的无样式下拉根：受控 + 禁用透传；选中值统一 String() 转成字符串再回抛，数字型 id 也不会打破类型 -->
   <SelectRoot
     :model-value="modelValue"
     :disabled="disabled"
     @update:model-value="emit('update:modelValue', String($event))"
   >
-    <!-- 触发器：aria-label 缺省用占位符兜底，保证屏幕阅读器有名称；compact 给表格、工具栏里的紧凑版用 -->
     <SelectTrigger class="select-trigger" :class="{ compact }" :aria-label="ariaLabel || placeholder">
-      <!-- 用自己算好的 label 覆盖 SelectValue 的取值，这样选项带 hint 时只显示主文案 -->
       <SelectValue :placeholder="placeholder">{{ selectedLabel || placeholder }}</SelectValue>
       <ChevronDown class="select-icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
     </SelectTrigger>
 
-    <!-- 面板通过 Portal 挂到 body：避免被父级 overflow / transform 裁切（对应文件末尾那段非 scoped 样式） -->
     <SelectPortal>
-      <!-- popper 定位跟随触发器，偏移 6px，面板宽度不窄于触发器 -->
       <SelectContent class="select-content" position="popper" :side-offset="6">
         <SelectViewport class="select-viewport">
-          <!-- 选项以 value 作 key：调用方需保证同一份 options 里 value 唯一 -->
           <SelectItem
             v-for="option in options"
             :key="option.value"
@@ -58,10 +50,8 @@ const selectedLabel = computed(() => props.options.find((item) => item.value ===
           >
             <span class="select-item-text">
               {{ option.label }}
-              <!-- hint 是次要说明（如难度、人数），只用于展示，不参与选中值 -->
               <small v-if="option.hint">{{ option.hint }}</small>
             </span>
-            <!-- 勾选标记由 reka-ui 只给当前选中项渲染 indicator，不需要自己比对 value -->
             <SelectItemIndicator class="select-item-check">
               <Check :size="14" :stroke-width="2" aria-hidden="true" />
             </SelectItemIndicator>

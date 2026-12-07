@@ -6,20 +6,16 @@ import CartoonPresenter from '@/components/media/CartoonPresenter.vue'
 import { api, errorMessage, MODEL_REQUEST_TIMEOUT_MS } from '@/lib/api'
 import type { ApiEnvelope, LessonResponse, LessonVideoState, TrainingPlan, TrainingPlanTask } from '@/lib/types'
 
-// 入口：父级（计划页）传入计划、当前任务与提交中标记；本组件负责生成/播放微课并回报进度
 const props = defineProps<{
   plan: TrainingPlan
   task: TrainingPlanTask
   submitting: boolean
 }>()
-// 三个出口：完成整课、完成某一节、提交练习答案，接口调用都由父级完成
 const emit = defineEmits<{ completeCourse: []; completeStep: [index: number]; submitPractice: [answer: string] }>()
 
-// 生成进度轮询间隔：页面可见 3 秒、隐藏 10 秒（省电并省请求）
 const POLL_VISIBLE_MS = 3000
 const POLL_HIDDEN_MS = 10000
 
-// 课程与视频状态：文本课程、生成中/错误标记、视频地址，以及后端返回的渲染任务状态
 const generated = shallowRef<LessonResponse | null>(null)
 const lessonGenerating = shallowRef(true)
 const lessonError = shallowRef('')
@@ -42,26 +38,20 @@ const teacherSpeaking = shallowRef(false)
 const teacherListening = shallowRef(false)
 const teacherError = shallowRef('')
 const pageVisible = shallowRef(true)
-// 老师口型用的音频链：AudioContext → MediaElementSource → Analyser，从视频原声里取能量
 let lectureAudio: AudioContext | null = null
 let lectureSource: MediaElementAudioSourceNode | null = null
 let lectureAnalyser: AnalyserNode | null = null
 
-// 轮询句柄与请求中断器：换课或卸载时统一 abort，防止迟到响应写回旧状态
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 const requests = new AbortController()
 
-// 课程正文：优先用本次生成的，回退到任务里已经存过的那一份
 const lesson = computed(() => generated.value?.lesson ?? props.task.lesson)
 const courseTitle = computed(() => lesson.value?.title ?? '沟通微课')
 const progress = computed(() => props.task.learningProgress ?? 0)
 const practice = shallowRef('')
-// 完成条件：每节都点过“读懂了”、练习已过，且整课还没完成
 const canFinish = computed(() => Boolean(lesson.value) && props.task.completedSteps.length === lesson.value?.steps.length && !props.task.learned && !props.task.completed)
-// 观看进度：按已看过的最大时间点算，拖回去不会让百分比倒退
 const watchedPercent = computed(() => (duration.value > 0 ? Math.min(100, Math.round((watched.value / duration.value) * 100)) : 0))
 
-// 由后端渲染状态派生的四个视图：是否生成中、进度、阶段文案、失败原因
 const videoStatus = computed(() => videoState.value?.status ?? '')
 const generating = computed(() => videoStatus.value === 'PENDING' || videoStatus.value === 'RUNNING')
 const jobProgress = computed(() => Math.max(0, Math.min(100, Math.round(videoState.value?.progress ?? 0))))
@@ -71,15 +61,12 @@ const stageText = computed(() => {
   return videoStatus.value === 'PENDING' ? '已排入生成队列，马上开始' : '正在渲染色讲画面'
 })
 const failureText = computed(() => (videoStatus.value === 'FAILED' ? videoState.value?.error?.trim() || '视频生成失败，请重新生成' : ''))
-// 渲染接口前缀：/training-plans/{planId}/lesson/video，读状态时在后缀加 /state
 const videoPath = computed(() => '/training-plans/' + props.plan.id + '/lesson/video')
 
-// 媒体地址要拼后端域名（去掉 /api/v1 后缀），否则 video.src 会打到前端静态目录
 function mediaUrl(url: string): string {
   return (import.meta.env.VITE_API_BASE ?? '/api/v1').replace('/api/v1', '') + url
 }
 
-// 把视频原声接到分析节点，再把节点交给卡通老师；老师没开启时传 null 断开
 function routeLectureAudio(): void {
   const element = videoEl.value
   if (!element || !lectureAudio) return
@@ -95,17 +82,14 @@ function routeLectureAudio(): void {
   teacher.value?.observeAudio(teacherMode.value ? lectureAnalyser : null)
 }
 
-// 播放时建音频链并让老师接管口型；老师不可用就退回课件原声
 async function onPlay(): Promise<void> {
   if (!teacherVisible.value || !teacherConfigured.value || !videoEl.value) return
   const element = videoEl.value
   teacherError.value = ''
   try {
-    // AudioContext 必须先 resume 才能出声，播放事件就是浏览器允许的用户手势时机
     lectureAudio ??= new AudioContext()
     await lectureAudio.resume()
     const connected = await teacher.value?.connect()
-    // 竞态兜底：await 期间视频可能被暂停、换源或老师被隐藏，逐项确认后再接管
     if (requests.signal.aborted || element !== videoEl.value || element.paused || !teacherVisible.value) return
     teacherMode.value = Boolean(connected)
     routeLectureAudio()
@@ -118,7 +102,6 @@ async function onPlay(): Promise<void> {
   }
 }
 
-// 暂停就停口型并清空音频缓冲，避免安静时嘴还在动
 function onPause(): void {
   teacherSpeaking.value = false
   teacher.value?.finishAudio()
@@ -128,13 +111,11 @@ function onPause(): void {
 function onPracticeFocus(): void { teacherListening.value = true }
 function onPracticeBlur(): void { teacherListening.value = false }
 
-// 老师迟就绪：如果视频已经在播，补一次接管
 function onTeacherConfigured(value: boolean): void {
   teacherConfigured.value = value
   if (value && teacherVisible.value && videoEl.value && !videoEl.value.paused) void onPlay()
 }
 
-// 拖动进度条会先 seeking 再 seeked：先停口型，seek 完成后再接回
 function onSeeking(): void {
   onPause()
 }
@@ -143,7 +124,6 @@ function onSeeked(): void {
   if (videoEl.value && !videoEl.value.paused) void onPlay()
 }
 
-// 显隐老师：隐藏时立刻断口型并停声，显示时若在播则重新接管
 function toggleTeacher(): void {
   teacherVisible.value = !teacherVisible.value
   if (!teacherVisible.value) {
@@ -154,7 +134,6 @@ function toggleTeacher(): void {
   }
 }
 
-// 清掉待执行的轮询，避免叠加多个定时器
 function clearPoll(): void {
   if (pollTimer) {
     clearTimeout(pollTimer)
@@ -169,13 +148,11 @@ function schedulePoll(): void {
   pollTimer = setTimeout(() => { void refreshState() }, pageVisible.value ? POLL_VISIBLE_MS : POLL_HIDDEN_MS)
 }
 
-// 切后台/回前台：更新可见标记，生成中则按新间隔重排轮询
 function onVisibilityChange(): void {
   pageVisible.value = document.visibilityState === 'visible'
   if (generating.value) schedulePoll()
 }
 
-// 把后端状态写回视图：切章节、换视频地址，并判断是否继续轮询
 function applyState(next: LessonVideoState): void {
   clearPoll()
   videoState.value = next
@@ -186,9 +163,7 @@ function applyState(next: LessonVideoState): void {
   if (next.status === 'PENDING' || next.status === 'RUNNING') schedulePoll()
 }
 
-// 读渲染进度（GET …/state?task_key=）：失败也保持轮询，避免一次网络抖动就停掉等待
 async function refreshState(): Promise<void> {
-  // 先记下进入前的生成态：catch 里状态还没被覆盖，要靠它决定是否继续轮询
   const wasGenerating = generating.value
   try {
     const response = await api.get<ApiEnvelope<LessonVideoState>>(videoPath.value + '/state', {
@@ -207,7 +182,6 @@ async function refreshState(): Promise<void> {
   }
 }
 
-// 触发生成（POST …/lesson/video，force=true 表示重新生成）；模型耗时较长，用长超时
 async function startGeneration(force: boolean): Promise<void> {
   clearPoll()
   stateError.value = ''
@@ -228,7 +202,6 @@ async function startGeneration(force: boolean): Promise<void> {
   }
 }
 
-// 进页先读状态；计划里还没建渲染任务时补触发一次（kick）
 async function loadLessonVideo(kick: boolean): Promise<void> {
   stateLoading.value = true
   videoState.value = null
@@ -239,7 +212,6 @@ async function loadLessonVideo(kick: boolean): Promise<void> {
   }
 }
 
-// 生成/换课（POST …/lesson，force 换一门）；成功后清空视频相关状态，force 时再重拉视频
 async function loadLesson(force = false): Promise<void> {
   lessonGenerating.value = true
   lessonError.value = ''
@@ -264,7 +236,6 @@ async function loadLesson(force = false): Promise<void> {
   }
 }
 
-// 点章节跳转：直接改 currentTime 并主动播放，高亮由这次跳转与 timeupdate 共同维护
 function seekChapter(index: number): void {
   const chapter = chapters.value[index]
   if (!chapter || !videoEl.value) return
@@ -273,7 +244,6 @@ function seekChapter(index: number): void {
   void videoEl.value.play().catch(() => undefined)
 }
 
-// 元数据就绪后把播放位置挪到 0.35s：跳过片头空白帧
 function onLoadedMetadata(): void {
   duration.value = videoEl.value?.duration ?? 0
   if (videoEl.value && videoEl.value.currentTime === 0) {
@@ -281,7 +251,6 @@ function onLoadedMetadata(): void {
   }
 }
 
-// timeupdate 做两件事：记录已看的最长时间（只增不减），并按时间轴算当前章节
 function onTimeUpdate(): void {
   if (!videoEl.value) return
   const time = videoEl.value.currentTime
@@ -293,14 +262,12 @@ function onTimeUpdate(): void {
   if (index >= 0) activeChapter.value = index
 }
 
-// 进页并行拉文本课程与视频状态，并监听页面可见性
 onMounted(() => {
   pageVisible.value = document.visibilityState === 'visible'
   document.addEventListener('visibilitychange', onVisibilityChange)
   void loadLesson(false)
   void loadLessonVideo(true)
 })
-// 卸载：中断所有请求与轮询、拆掉音频链，避免 AudioContext 泄漏
 onBeforeUnmount(() => {
   requests.abort()
   clearPoll()
@@ -312,7 +279,6 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- 页面结构：头部工具、播放舞台（含章节导航）、文字课程与练习、底部进度 -->
   <section class="course" aria-label="沟通微课">
     <header class="course-head">
       <div>
@@ -321,7 +287,6 @@ onBeforeUnmount(() => {
       </div>
       <div class="course-tools">
         <span class="tag" v-if="props.task.completed">已完成 · 可回看</span>
-        <!-- 换一门：只在计划进行中、还没开始学、也未完成时出现，避免丢掉已有进度 -->
         <button v-if="plan.status === 'ACTIVE' && !props.task.completedSteps.length && !props.task.completed" class="ghost" type="button" :disabled="lessonGenerating || generating" @click="loadLesson(true)">
           <RefreshCw :size="13" :stroke-width="1.8" aria-hidden="true" />
           换一门
@@ -330,7 +295,6 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="stage">
-      <!-- 播放器：元数据/时间/播放/暂停/拖动五类事件都在脚本里接管，口型与章节都依赖它们 -->
       <video
         v-if="videoUrl"
         ref="videoEl"
@@ -346,7 +310,6 @@ onBeforeUnmount(() => {
         @seeked="onSeeked"
       />
 
-      <!-- 五个互斥占位态：生成中、失败、读状态中、读状态出错、尚未开始 -->
       <div v-else-if="generating" class="stage-state">
         <p class="stage-title">正在生成这节课</p>
         <div class="track" role="progressbar" :aria-valuenow="jobProgress" aria-valuemin="0" aria-valuemax="100" aria-label="微课视频生成进度">
@@ -355,7 +318,6 @@ onBeforeUnmount(() => {
         <p class="stage-note">{{ stageText }} · {{ jobProgress }}%</p>
       </div>
 
-      <!-- 失败态：显示后端给出的原因，并提供强制重新生成 -->
       <div v-else-if="failureText" class="stage-state">
         <p class="stage-title">这节课没有生成成功</p>
         <p class="stage-note" role="alert">{{ failureText }}</p>
@@ -366,24 +328,20 @@ onBeforeUnmount(() => {
         <p class="stage-note">正在读取视频生成进度…</p>
       </div>
 
-      <!-- 读状态失败：单独给“重新读取”，不触发重新生成以免浪费算力 -->
       <div v-else-if="stateError" class="stage-state">
         <p class="stage-note" role="alert">{{ stateError }}</p>
         <button class="button secondary" type="button" @click="refreshState">重新读取</button>
       </div>
 
-      <!-- 还没有渲染任务：提示并给“生成视频”入口 -->
       <div v-else class="stage-state">
         <p class="stage-note">这门课的视频还没有开始生成</p>
         <button class="button" type="button" @click="startGeneration(false)">生成视频</button>
       </div>
 
-      <!-- 卡通老师叠在视频上（TEACHER_ENABLED 目前为 false，功能已下线但代码保留） -->
       <div v-if="TEACHER_ENABLED" class="teacher-overlay" v-show="teacherVisible">
         <CartoonPresenter ref="teacher" :active="teacherMode" :speaking="teacherSpeaking" :listening="teacherListening" label="微课老师" @configured="onTeacherConfigured" />
       </div>
 
-      <!-- 显隐人物按钮：老师未就绪时禁用 -->
       <button v-if="TEACHER_ENABLED" class="teacher-toggle" type="button" :disabled="!teacherConfigured" :aria-pressed="!teacherVisible" @click="toggleTeacher">
         {{ teacherConfigured ? (teacherVisible ? '隐藏人物' : '显示人物') : '人物准备中' }}
       </button>
@@ -393,7 +351,6 @@ onBeforeUnmount(() => {
     <p v-if="teacherError" class="hint" role="status">{{ teacherError }}</p>
     <p v-if="lessonError" class="hint">课程内容加载失败：{{ lessonError }}</p>
 
-    <!-- 章节导航：点击跳转，当前章节跟随播放时间高亮 -->
     <nav v-if="chapters.length" class="chapters" aria-label="课程章节">
       <button
         v-for="(chapter, index) in chapters"
@@ -407,7 +364,6 @@ onBeforeUnmount(() => {
       </button>
     </nav>
 
-    <!-- 文字版课程：导语 + 分节讲解（每节可点“读懂了，学习下一节”）+ 练习题目 -->
     <section v-if="lesson" class="reading" aria-label="课程文字版">
       <p v-if="lesson.intro" class="course-intro">{{ lesson.intro }}</p>
       <ol v-if="lesson.steps.length" class="reading-steps">
@@ -425,7 +381,6 @@ onBeforeUnmount(() => {
       <p v-if="props.task.practiceFeedback" class="feedback">上次练习反馈：{{ props.task.practiceFeedback }}</p>
     </section>
 
-    <!-- 练习提交：至少 40 字且必须学完全部小节，提交后由父级调后端批改 -->
     <form v-if="lesson && !task.completed" class="reading" @submit.prevent="emit('submitPractice', practice)">
       <label>用 30–60 秒重新回答一题（至少 40 字）<textarea v-model="practice" class="field" rows="4" maxlength="2000" required minlength="40" :placeholder="lesson.exercise" @focus="onPracticeFocus" @blur="onPracticeBlur" /></label>
       <p>已学 {{ task.completedSteps.length }}/{{ lesson.steps.length }} 节 · {{ task.learned ? '学习完成，等待练习通过' : '可先读文字，再提交练习' }}</p>
@@ -438,7 +393,6 @@ onBeforeUnmount(() => {
           <i :style="{ width: (props.task.completed ? 100 : progress) + '%' }" />
         </div>
       </div>
-      <!-- 完成整课：需要 canFinish；已完成则换成返回计划的链接 -->
       <button v-if="!props.task.completed" class="button" type="button" :disabled="!canFinish || submitting" @click="emit('completeCourse')">
         {{ submitting ? '提交中…' : '确认完成学习' }}
       </button>

@@ -57,35 +57,27 @@ test('带已创建会话进入设置页，追问强度仍可切换并写回会�
   const auth = { Authorization: `Bearer ${token}`, Referer: 'http://127.0.0.1:5173/' }
   const prepared = await request.post('/api/v1/training-sessions/prepare', { headers: auth, multipart: { sceneId, channel: 'VOICE', depth: 'STANDARD' } })
   const session = (await prepared.json()).data
-
   await page.goto(`/voice?sessionId=${session.id}&sceneId=${sceneId}&depth=STANDARD&duration=10`)
   const saved = page.waitForResponse((response) => response.url().includes('/depth') && response.request().method() === 'PATCH')
   await page.getByRole('button', { name: '压力面' }).click()
-
   expect((await saved).status()).toBe(200)
   await expect(page.getByRole('button', { name: '压力面' })).toHaveClass(/active/)
   const stored = await request.get(`/api/v1/training-sessions/${session.id}`, { headers: auth })
   expect((await stored.json()).data.depth).toBe('PRESSURE')
 })
-
-
 test('视频设置页同样可以在已创建会话后切换追问强度', async ({ page, request }) => {
   const { sceneId, token } = await login(page, request)
   const auth = { Authorization: `Bearer ${token}`, Referer: 'http://127.0.0.1:5173/' }
   const prepared = await request.post('/api/v1/training-sessions/prepare', { headers: auth, multipart: { sceneId, channel: 'VIDEO', depth: 'STANDARD' } })
   const session = (await prepared.json()).data
-
   await page.goto(`/video?sessionId=${session.id}&sceneId=${sceneId}&depth=STANDARD&duration=10`)
   const saved = page.waitForResponse((response) => response.url().includes('/depth') && response.request().method() === 'PATCH')
   await page.getByRole('button', { name: '三层深挖' }).click()
-
   expect((await saved).status()).toBe(200)
   await expect(page.getByRole('button', { name: '三层深挖' })).toHaveClass(/active/)
   const stored = await request.get(`/api/v1/training-sessions/${session.id}`, { headers: auth })
   expect((await stored.json()).data.depth).toBe('THREE_LAYER')
 })
-
-
 test('旧英文偏好不会恢复已移除的英文面试入口', async ({ page, request }) => {
   const { sceneId } = await login(page, request)
   await page.evaluate(() => localStorage.setItem('yanjie-interview-language', 'en'))

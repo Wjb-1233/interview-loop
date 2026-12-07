@@ -11,7 +11,6 @@ class UserAdminUpdate(ApiModel):
     active: bool | None = None
 
 
-# 管理端录入的完整场景定义；各字段长度上限用于挡住超大请求体
 class SceneAdminInput(ApiModel):
     category: SceneCategory
     title: str = Field(min_length=2, max_length=100)
@@ -24,16 +23,13 @@ class SceneAdminInput(ApiModel):
     tags: list[str] = Field(default_factory=list, max_length=20)
     opening_line: str = Field(default="", max_length=1000)
     core_idea: str = Field(default="", max_length=500)
-    # 题库每次整体覆盖提交，限 20 条防止单场景题量失控
     question_bank: list[QuestionItem] = Field(default_factory=list, max_length=20)
-    # 新建默认上架，无需再单独调启用接口
     active: bool = True
 
 
 class CourseAdminInput(ApiModel):
     title: str = Field(min_length=2, max_length=120)
     dimension: str = Field(min_length=2, max_length=30)
-    # 微课时长限定在 1-240 分钟，避免录入明显不合理的课程
     minutes: int = Field(ge=1, le=240)
     description: str = Field(min_length=5, max_length=1000)
     content: str = Field(min_length=20, max_length=10000)

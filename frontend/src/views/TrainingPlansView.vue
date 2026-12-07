@@ -12,23 +12,18 @@ const plans = shallowRef<TrainingPlan[]>([])
 const loading = shallowRef(true)
 const error = shallowRef('')
 
-// 按计划状态分组：ACTIVE 进当前区，COMPLETED/ARCHIVED 进历史区
 const activePlans = computed(() => plans.value.filter((plan) => plan.status === 'ACTIVE'))
 const finishedPlans = computed(() => plans.value.filter((plan) => plan.status === 'COMPLETED'))
 const archivedPlans = computed(() => plans.value.filter((plan) => plan.status === 'ARCHIVED'))
-// 最新一个进行中的计划做成主卡片，其余降级为列表行
 const primaryPlan = computed(() => activePlans.value[0] ?? null)
 const otherActivePlans = computed(() => activePlans.value.slice(1))
 
-// 进入页面即拉取计划列表
 onMounted(load)
 
-// 加载全部训练计划（状态分组在前端做，后端一次返回即可）
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    // GET /training-plans 无参数；data 为当前用户的计划数组，含 tasks/progress/status
     const response = await api.get<ApiEnvelope<TrainingPlan[]>>('/training-plans')
     plans.value = response.data.data
   } catch (reason) {
@@ -38,18 +33,15 @@ async function load(): Promise<void> {
   }
 }
 
-// 主卡片按钮文案随进度变化：未开始 / 进行中 / 已完成
 function planCta(plan: TrainingPlan): string {
   if (plan.progress >= 100) return '查看复盘记录'
   return plan.progress > 0 ? '继续复盘优化' : '开始复盘优化'
 }
 
-// 已完成任务数，用于列表行的 "已完成 / 总数" 展示
 function completedCount(plan: TrainingPlan): number {
   return plan.tasks.filter((task) => task.completed).length
 }
 
-// 后端时间字符串转中文日期；解析失败返回空串，让模板少渲染一段而不是显示 Invalid Date
 function formatDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -78,7 +70,6 @@ function formatDate(value: string): string {
     </EmptyState>
 
     <template v-else>
-      <!-- 主计划卡片：只预览前 4 个任务，完整详情跳到 /plans/:id -->
       <RouterLink v-if="primaryPlan" class="current" :to="`/plans/${primaryPlan.id}`">
         <div class="current-top">
           <span class="focus">{{ primaryPlan.focusDimension }}</span>
@@ -97,7 +88,6 @@ function formatDate(value: string): string {
         </div>
       </RouterLink>
 
-      <!-- 其余进行中的计划 -->
       <section v-if="otherActivePlans.length" class="list-block">
         <h3>其他计划</h3>
         <ul class="rows">
@@ -110,7 +100,6 @@ function formatDate(value: string): string {
         </ul>
       </section>
 
-      <!-- 已完成与已归档合并成"历史计划"，按原顺序拼接 -->
       <section v-if="finishedPlans.length || archivedPlans.length" class="list-block">
         <h3>历史计划</h3>
         <ul class="rows">

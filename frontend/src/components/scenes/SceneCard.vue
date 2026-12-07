@@ -4,33 +4,26 @@ import { Star } from 'lucide-vue-next'
 import type { Scene } from '@/lib/types'
 import { difficultyTone } from '@/lib/sceneTaxonomy'
 
-// 入口：卡片只渲染一个场景，所有交互都通过事件交回列表页处理
 defineProps<{ scene: Scene }>()
-// 两个出口：start 按试练方式（文字/语音/视频/深挖）开始，favorite 切换收藏
 const emit = defineEmits<{ start: [scene: Scene, mode: 'text' | 'voice' | 'video' | 'drill']; favorite: [scene: Scene] }>()
 </script>
 
 <template>
-  <!-- 卡片结构：分类与收藏、标题与背景、难度与四类入口 -->
   <article class="scene-card">
     <div class="top">
       <span class="cat">{{ scene.category }}</span>
-      <!-- 收藏按钮：只发事件，收藏状态由父级更新后回填到 scene.favorite -->
       <button class="favorite" type="button" :aria-label="scene.favorite ? '取消收藏' : '收藏场景'" @click="emit('favorite', scene)">
         <Star :size="16" :fill="scene.favorite ? 'currentColor' : 'none'" :stroke-width="1.7" aria-hidden="true" />
       </button>
     </div>
 
-    <!-- 场景摘要：标题、行业·岗位、AI 面试官角色、背景（样式里截断为两行） -->
     <h3>{{ scene.title }}</h3>
     <p class="meta">{{ scene.industry }} · {{ scene.position }}</p>
     <p class="role">AI 面试官 · {{ scene.roleName }}</p>
     <p class="bg">{{ scene.background }}</p>
 
     <div class="bottom">
-      <!-- 难度按 difficultyTone 映射成 easy/hard 配色（见下方 .diff.* 样式） -->
       <span class="diff" :class="difficultyTone(scene.difficulty)">{{ scene.difficulty }}</span>
-      <!-- 四个入口：文字/语音/视频一律可用，进阶难度额外给“深挖” -->
       <div class="actions">
         <button type="button" @click="emit('start', scene, 'text')">文字</button>
         <button type="button" @click="emit('start', scene, 'voice')">语音</button>

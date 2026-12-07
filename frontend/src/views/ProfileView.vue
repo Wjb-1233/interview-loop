@@ -9,48 +9,35 @@ import type { ApiEnvelope } from '@/lib/types'
 const auth = useAuth()
 const router = useRouter()
 
-// 资料表单草稿：从当前用户初始化，编辑期不回写 auth，方便用 dirty 判断有无改动
 const form = reactive({ displayName: auth.user.value?.displayName ?? '', bio: auth.user.value?.bio ?? '' })
-// 保存资料：请求中锁、成功提示、失败文案
 const saving = shallowRef(false)
 const notice = shallowRef('')
 const error = shallowRef('')
 
-// 头像上传状态：请求中锁、成功提示、失败文案
 const avatarBusy = shallowRef(false)
 const avatarNotice = shallowRef('')
 const avatarError = shallowRef('')
-// GET /auth/me/stats 的结果；管理员不展示，取不到时为 null
 const stats = shallowRef<{ finishedSessions: number; averageScore: number | null; lastEvaluatedAt: string | null } | null>(null)
 
-// 改密码表单（当前口令、新口令、确认）及其提交状态
 const password = reactive({ current: '', next: '', confirm: '' })
 const passwordBusy = shallowRef(false)
 const passwordNotice = shallowRef('')
 const passwordError = shallowRef('')
 
-// 角色派生值：管理员只维护资料与密码，不显示学员专属区块
 const isAdmin = computed(() => auth.user.value?.role === 'ADMIN')
-// 展示用派生值：角色中文名、头像首字母兜底、头像地址
 const roleLabel = computed(() => isAdmin.value ? '管理员' : '训练学员')
 const initial = computed(() => auth.user.value?.displayName?.slice(0, 1) ?? '?')
 const avatar = computed(() => auth.user.value?.avatar ?? '')
-// 最近评分时间格式化成“月-日”，空值显示破折号
 const lastEvaluated = computed(() => {
   const value = stats.value?.lastEvaluatedAt
   return value ? new Date(value).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) : '—'
 })
-// 介绍字数计数，与下方 500 字上限提示配套
 const bioLength = computed(() => form.bio.trim().length)
-// 有无未保存改动：与 auth 里的当前值逐字段比较，驱动「未保存」状态位
 const dirty = computed(() => form.displayName.trim() !== (auth.user.value?.displayName ?? '') || form.bio.trim() !== (auth.user.value?.bio ?? ''))
 
-// 拉取训练统计；管理员不需要，失败也静默（统计只是补充信息）
 onMounted(async () => {
-  // 管理员没有学员统计，直接跳过请求
   if (isAdmin.value) return
   try {
-    // GET /auth/me/stats：已完成场次、平均分、最近评分时间
     const response = await api.get<ApiEnvelope<typeof stats.value>>('/auth/me/stats')
     stats.value = response.data.data
   } catch {
@@ -58,112 +45,84 @@ onMounted(async () => {
   }
 })
 
-// 保存资料：提交前 trim，空介绍按 null 提交（避免存成空串）
 async function save() {
   saving.value = true
   notice.value = ''
   error.value = ''
   try {
-    // 请求与全局用户更新由 useAuth 负责，本地只管草稿归一
     await auth.updateProfile(form.displayName.trim(), form.bio.trim() || null)
     notice.value = '已保存'
   } catch (reason) { error.value = errorMessage(reason) }
   finally { saving.value = false }
 }
 
-// 把选中的图片裁成 256×256 JPEG dataURL：居中取正方形再缩放，控制上传体积
 function resizeToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    // 先用 FileReader 读成 dataURL，再用 Image 解码拿到真实宽高
     const reader = new FileReader()
-    // 读文件失败直接 reject，由调用方统一提示
     reader.onerror = () => reject(new Error('读取图片失败'))
     reader.onload = () => {
       const image = new Image()
       image.onerror = () => reject(new Error('图片格式不支持'))
       image.onload = () => {
-        // 固定输出边长 256，与后端头像尺寸约定一致
         const size = 256
         const canvas = document.createElement('canvas')
         canvas.width = size
         canvas.height = size
         const context = canvas.getContext('2d')
-        // 极少数环境拿不到 2d 上下文，直接失败而不是画到空画布
         if (!context) { reject(new Error('无法处理图片')); return }
-        // 取短边居中裁剪成正方形再缩放，避免头像被拉伸变形
         const side = Math.min(image.width, image.height)
         context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size)
-        // 用 JPEG 0.86 压缩，兼顾清晰度与上传体积
         resolve(canvas.toDataURL('image/jpeg', 0.86))
       }
-      // 赋值 src 才会触发 onload，从而读到尺寸
       image.src = String(reader.result)
     }
-    // 读取动作放最后，此时回调已经挂好
     reader.readAsDataURL(file)
   })
 }
 
-// 上传头像：本地裁剪压缩成 dataURL → PUT 后端 → 同步到全局用户
 async function uploadAvatar(event: Event) {
-  // 取第一个文件后立即清空 input.value，否则连续选同一张图不会再触发 change
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  // 用户取消选择就直接返回
   if (!file) return
-  // 置忙锁，期间禁用上传与移除按钮
   avatarBusy.value = true
   avatarError.value = ''
   avatarNotice.value = ''
   try {
-    // 前端先压缩，避免原图直传打爆后端与网络
     const dataUrl = await resizeToDataUrl(file)
-    // PUT /auth/me/avatar { dataUrl }，返回后端保存后的头像地址（可能为 null）
     const response = await api.put<ApiEnvelope<{ avatar: string | null }>>('/auth/me/avatar', { dataUrl })
-    // 写回全局用户，页面各处头像立即更新，无需刷新
     auth.applyAvatar(response.data.data.avatar)
     avatarNotice.value = '头像已更新'
   } catch (reason) { avatarError.value = errorMessage(reason) }
   finally { avatarBusy.value = false }
 }
 
-// 移除头像：PUT 空 dataUrl 让后端清空，本地回落到首字母头像
 async function removeAvatar() {
   avatarBusy.value = true
   avatarError.value = ''
   try {
-    // 空字符串即“清空头像”的语义约定
     await api.put('/auth/me/avatar', { dataUrl: '' })
-    // 本地清空，模板自动回落到首字母
     auth.applyAvatar(null)
     avatarNotice.value = '已恢复默认头像'
   } catch (reason) { avatarError.value = errorMessage(reason) }
   finally { avatarBusy.value = false }
 }
 
-// 数据导出：请求中锁与结果提示
 const exportBusy = shallowRef(false)
 const exportNotice = shallowRef('')
 
-// 导出我的数据：后端回 JSON 对象，前端补缩进后下载成文件
 async function exportData() {
-  // 防止重复点击触发多次下载
   if (exportBusy.value) return
   exportBusy.value = true
   exportNotice.value = ''
   try {
-    // GET /auth/me/export：账号资料、训练记录、评分、计划与话术
     const response = await api.get('/auth/me/export')
-    // 2 空格缩进 + application/json，下载后可直接阅读
     const blob = new Blob([JSON.stringify(response.data.data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    // 文件名带 ISO 日期，多次导出不会互相覆盖
     link.download = `interview-loop-export-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
-    // 释放临时地址
     URL.revokeObjectURL(url)
     exportNotice.value = '已导出'
   } catch (reason) {
@@ -173,17 +132,13 @@ async function exportData() {
   }
 }
 
-// 注销账号：当前口令、确认词「注销」、请求中锁、错误文案
 const deletePassword = shallowRef('')
 const deleteConfirm = shallowRef('')
 const deleteBusy = shallowRef(false)
 const deleteError = shallowRef('')
 
-// 注销账号：本地要求输入「注销」二字防误触，后端级联删除并作废登录态
 async function deleteAccount() {
-  // 已在提交中就不再重复发请求
   if (deleteBusy.value) return
-  // 确认词校验，与按钮禁用条件互为兜底
   if (deleteConfirm.value.trim() !== '注销') {
     deleteError.value = '请输入「注销」两个字确认'
     return
@@ -191,11 +146,8 @@ async function deleteAccount() {
   deleteError.value = ''
   deleteBusy.value = true
   try {
-    // DELETE /auth/me/delete：请求体带口令与确认词，后端校验通过才真正删除
     await api.delete('/auth/me/delete', { data: { password: deletePassword.value, confirm: deleteConfirm.value.trim() } })
-    // 账号已不存在，先清本地登录态；可选链兼容没有该方法的环境
     auth.logout?.()
-    // 用 replace 而不是 push，返回键回不到已注销的页面
     await router.replace({ name: 'login' })
   } catch (reason) {
     deleteError.value = errorMessage(reason)
@@ -204,18 +156,14 @@ async function deleteAccount() {
   }
 }
 
-// 修改密码：先本地比对两次输入，再带当前口令提交给后端校验身份
 async function changePassword() {
   passwordError.value = ''
   passwordNotice.value = ''
-  // 两次不一致就地拦截，省掉一次必然失败的请求
   if (password.next !== password.confirm) { passwordError.value = '两次输入的新密码不一致'; return }
   passwordBusy.value = true
   try {
-    // PATCH /auth/me/password { currentPassword, newPassword }
     await api.patch('/auth/me/password', { currentPassword: password.current, newPassword: password.next })
     passwordNotice.value = '密码已更新'
-    // 成功后清空三个输入框，避免口令留在页面上
     password.current = ''
     password.next = ''
     password.confirm = ''
@@ -234,23 +182,19 @@ async function changePassword() {
       </div>
     </header>
 
-    <!-- 头部资料卡：头像、名称、角色，下面是学员专属统计 -->
     <section class="hero-card">
       <div class="hero-glow" aria-hidden="true" />
       <div class="hero-top">
         <div class="avatar-block">
           <div class="avatar-ring">
-            <!-- 有头像用图片，没有就用名字首字母兜底 -->
             <img v-if="avatar" class="avatar-img" :src="avatar" alt="当前头像">
             <span v-else class="avatar-fallback">{{ initial }}</span>
           </div>
           <div class="avatar-actions">
-            <!-- 上传入口：hidden 的 file input 包在 label 里，点文字即触发选文件 -->
             <label class="avatar-upload">
               {{ avatarBusy ? '处理中…' : avatar ? '更换' : '上传' }}
               <input type="file" accept="image/png,image/jpeg,image/webp" hidden :disabled="avatarBusy" @change="uploadAvatar">
             </label>
-            <!-- 只有当前有头像时才出现移除入口 -->
             <button v-if="avatar" class="avatar-remove" type="button" :disabled="avatarBusy" @click="removeAvatar">移除</button>
           </div>
         </div>
@@ -263,7 +207,6 @@ async function changePassword() {
         </div>
       </div>
 
-      <!-- 学员专属统计：管理员没有训练数据，整块隐藏 -->
       <dl v-if="!isAdmin" class="metrics">
         <div>
           <dt>已完成训练</dt>
@@ -281,14 +224,12 @@ async function changePassword() {
     </section>
 
     <div class="card-grid">
-      <!-- 资料表单：submit 走 save；必填与长度限制交给原生校验 -->
       <form class="card" @submit.prevent="save">
         <header class="card-head">
           <div>
             <h3>{{ isAdmin ? '管理员资料' : '展示资料' }}</h3>
             <p>{{ isAdmin ? '只影响管理后台显示的名字' : '这两项由你自己维护' }}</p>
           </div>
-          <!-- 状态位：优先显示保存成功，其次提示有未保存改动 -->
           <span class="card-state">
             <template v-if="notice">✓ {{ notice }}</template>
             <template v-else-if="dirty">未保存</template>
@@ -310,13 +251,11 @@ async function changePassword() {
         <p v-if="error" class="form-error">{{ error }}</p>
 
         <footer class="card-foot">
-          <!-- 保存按钮在有改动且未提交时可用，避免无谓请求 -->
           <button class="button secondary" type="button" @click="router.back()">返回</button>
           <button class="button" :disabled="saving || !dirty">{{ saving ? '保存中…' : '保存资料' }}</button>
         </footer>
       </form>
 
-      <!-- 改密码表单：与资料表单互不影响，各自独立状态 -->
       <form class="card" @submit.prevent="changePassword">
         <header class="card-head">
           <div>
@@ -347,14 +286,12 @@ async function changePassword() {
         <p v-if="passwordError" class="form-error">{{ passwordError }}</p>
 
         <footer class="card-foot">
-          <!-- 没填当前口令与新口令、或正在提交时禁用 -->
           <button class="button" :disabled="passwordBusy || !password.current || !password.next">
             {{ passwordBusy ? '提交中…' : '更新密码' }}
           </button>
         </footer>
       </form>
 
-      <!-- 数据导出卡：只读操作，失败文案也复用同一个提示位 -->
       <section class="card">
         <header class="card-head">
           <div>
@@ -370,7 +307,6 @@ async function changePassword() {
         </footer>
       </section>
 
-      <!-- 注销卡：仅学员可见，需要口令 + 确认词双条件 -->
       <section v-if="!isAdmin" class="card danger-card">
         <header class="card-head">
           <div>
@@ -388,7 +324,6 @@ async function changePassword() {
         </label>
         <p v-if="deleteError" class="form-error">{{ deleteError }}</p>
         <footer class="card-foot">
-          <!-- 三个条件同时满足才可点：未在提交、填了口令、确认词为「注销」 -->
           <button class="button danger" type="button" :disabled="deleteBusy || !deletePassword || deleteConfirm.trim() !== '注销'" @click="deleteAccount">
             {{ deleteBusy ? '正在注销…' : '确认注销账号' }}
           </button>

@@ -11,7 +11,6 @@ from collections import defaultdict
 
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
 
-# 指标会被线程池里的同步库写入，跨线程共享字典必须加锁
 _lock = threading.Lock()
 _started_at = time.time()
 
@@ -26,35 +25,29 @@ _events: dict[tuple[str, str], int] = defaultdict(int)
 
 
 def observe_request(method: str, route: str, status: int, seconds: float) -> None:
-    # 一次请求同时更新计数、耗时累计与直方图桶，保证三处口径一致
     key = (method, route, str(status))
     dur_key = (method, route)
     with _lock:
         _requests[key] += 1
         _duration_sum[dur_key] += seconds
         _duration_count[dur_key] += 1
-        # 桶是累积语义：所有 >= seconds 的桶都 +1，与 Prometheus histogram 一致
         for bucket in BUCKETS:
             if seconds <= bucket:
                 _buckets[(method, route, bucket)] += 1
-        # 只有 5xx 记为错误；4xx 是客户端问题，混进来会让错误率失真
         if status >= 500:
             _errors[route] += 1
 
 
 def incr_event(name: str, outcome: str = "ok", value: int = 1) -> None:
-    # 业务事件计数：评分降级、配额拒绝等由调用方显式打点
     with _lock:
         _events[(name, outcome)] += value
 
 
 def _escape(value: str) -> str:
-    # 标签值里的引号与换行会破坏文本格式，输出前必须转义
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
 
 
 def render() -> str:
-    # 锁内只做浅拷贝，拼装文本放到锁外，避免抓取时长时间阻塞请求线程
     from app.core.config import settings
 
     from app.core.process_stats import current_process_stats
@@ -82,7 +75,6 @@ def render() -> str:
     lines.append('# TYPE process_cpu_seconds_total counter')
     lines.append(f"process_cpu_seconds_total {process['cpuSeconds']:.6f}")
 
-    # 取不到内存信息就不输出该指标，避免对外报出误导性的 0
     if rss:
         lines.append("# HELP process_resident_memory_bytes 常驻内存")
         lines.append("# TYPE process_resident_memory_bytes gauge")
@@ -90,7 +82,6 @@ def render() -> str:
 
     lines.append("# HELP http_requests_total 按方法/路由/状态码统计的请求数")
     lines.append("# TYPE http_requests_total counter")
-    # 排序输出：抓取结果稳定，便于 diff 与告警比对
     for (method, route, status), count in sorted(requests.items()):
         lines.append(
             f'http_requests_total{{method="{method}",route="{_escape(route)}",status="{status}"}} {count}'
@@ -98,7 +89,6 @@ def render() -> str:
 
     lines.append("# HELP http_request_duration_seconds 请求耗时直方图")
     lines.append("# TYPE http_request_duration_seconds histogram")
-    # 每个方法/路由输出完整桶序列，+Inf 用总次数封顶
     for method, route in sorted({(m, r) for (m, r, _s) in requests}):
         for bucket in BUCKETS:
             value = buckets.get((method, route, bucket), 0)

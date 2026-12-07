@@ -25,15 +25,12 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-// 组件状态：登录/注册模式、表单级校验错误、邮箱字段错误
 const mode = shallowRef<AuthMode>('login')
 const validationError = shallowRef('')
 const emailError = shallowRef('')
 
-// 邮箱正则：只挡明显错误，最终判定仍以后端为准
 const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
 
-// 邮箱校验：showEmpty 决定空值要不要报错（失焦时才提示“请输入邮箱”）
 function validateEmail(showEmpty = false): boolean {
   const value = form.email.trim()
   if (!value) {
@@ -49,7 +46,6 @@ function validateEmail(showEmpty = false): boolean {
   emailError.value = ''
   return true
 }
-// 表单字段：注册专用字段（称呼/确认密码/同意条款）只在注册模式参与渲染与校验
 const form = reactive({
   email: '',
   password: '',
@@ -58,7 +54,6 @@ const form = reactive({
   consent: false,
 })
 
-// 演示账号快捷填入：父级换 token 才重新写入，不会覆盖用户正在输入的内容
 watch(() => props.prefill, (value) => {
   if (!value) return
   mode.value = 'login'
@@ -68,7 +63,6 @@ watch(() => props.prefill, (value) => {
   emailError.value = ''
 })
 
-// 两种模式的全部文案集中在这里，模板只引用，避免文案散落在模板里
 const copy = computed(() => mode.value === 'login'
   ? {
       eyebrow: '再次登录',
@@ -85,10 +79,8 @@ const copy = computed(() => mode.value === 'login'
       pending: '正在创建…',
     })
 
-// 本地校验错误优先于接口错误
 const visibleError = computed(() => validationError.value || props.error)
 
-// 切换登录/注册：清空密码类字段与旧错误，保留已填邮箱
 function selectMode(nextMode: AuthMode) {
   mode.value = nextMode
   validationError.value = ''
@@ -97,14 +89,12 @@ function selectMode(nextMode: AuthMode) {
   emit('clearError')
 }
 
-// 用户一输入就清掉错误，避免旧错误一直挂在表单上
 function clearError() {
   validationError.value = ''
   emailError.value = ''
   emit('clearError')
 }
 
-// 提交：先做前端校验（邮箱、两次密码一致、称呼、隐私同意），通过后才把 payload 交给父级
 function submit() {
   validationError.value = ''
   const displayName = form.displayName.trim()
@@ -134,9 +124,7 @@ function submit() {
 </script>
 
 <template>
-  <!-- 原生 form + submit.prevent：回车也能提交，校验统一在 submit 里做 -->
   <form class="auth-form" @submit.prevent="submit">
-    <!-- 模式切换用 button + aria-pressed，避免表单里出现第二个 submit 按钮 -->
     <div class="mode-switch" aria-label="选择认证方式">
       <button
         class="mode-button"
@@ -158,17 +146,14 @@ function submit() {
       </button>
     </div>
 
-    <!-- 标题文案随模式切换，全部来自 copy 计算属性 -->
     <header class="form-heading">
       <p class="eyebrow">{{ copy.eyebrow }}</p>
       <h2 class="form-title">{{ copy.title }}</h2>
       <p class="hint">{{ copy.hint }}</p>
     </header>
 
-    <!-- 错误条统一用 role=alert，屏幕阅读器会立即播报 -->
     <div v-if="visibleError" class="error-banner" role="alert">{{ visibleError }}</div>
 
-    <!-- 称呼：仅注册需要，1–60 字符 -->
     <label v-if="mode === 'register'" class="field-label">
       称呼
       <input
@@ -185,7 +170,6 @@ function submit() {
       />
     </label>
 
-    <!-- 邮箱：输入时清错误，失焦才做格式校验，避免边输边报红 -->
     <label class="field-label">
       邮箱
       <input
@@ -205,7 +189,6 @@ function submit() {
       <small v-if="emailError" class="field-error">{{ emailError }}</small>
     </label>
 
-    <!-- 密码：8–72 字符；autocomplete 按模式区分新密码/当前密码，兼容密码管理器 -->
     <label class="field-label">
       密码
       <input
@@ -223,7 +206,6 @@ function submit() {
       <small v-if="mode === 'register'" class="field-help">至少 8 个字符，建议同时包含字母、数字和符号。</small>
     </label>
 
-    <!-- 确认密码：只在注册模式出现，与密码不一致时在提交阶段拦下 -->
     <label v-if="mode === 'register'" class="field-label">
       确认密码
       <input
@@ -240,7 +222,6 @@ function submit() {
       />
     </label>
 
-    <!-- 隐私同意：未勾选不能注册；政策链接新窗口打开 -->
     <div v-if="mode === 'register'" class="consent-row">
       <input
         id="consent"
@@ -255,12 +236,10 @@ function submit() {
       <a class="privacy-link" href="/privacy" target="_blank" rel="noopener">《隐私政策》</a>
     </div>
 
-    <!-- 提交按钮：忙碌时禁用并换文案，防止重复登录/注册 -->
     <button class="button submit-button" type="submit" :disabled="loading">
       {{ loading ? copy.pending : copy.submit }}
     </button>
 
-    <!-- 页脚说明：隐私政策入口，以及“凭据不写入浏览器本地存储”的承诺 -->
     <p class="privacy-entry"><a class="privacy-link" href="/privacy" target="_blank" rel="noopener">《隐私政策》</a>：数据怎么用、保留多久、怎么导出与注销</p>
 
     <p class="privacy-note">密码只用于身份验证，页面不会把登录凭据保存在浏览器本地存储中。</p>

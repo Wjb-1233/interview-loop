@@ -86,19 +86,14 @@ def test_evidence_validator_requires_resume_quote_to_exist_in_resume() -> None:
     draft["resumeQuote"] = "Python 接口项目"
     linked = validated_evidence([draft], [question, answer], "真实简历：Python 接口项目")
     assert linked[0].resume_quote == "Python 接口项目"
-
 def test_evidence_validator_maps_normalized_quote_back_to_source() -> None:
     from app.db.models import Message
     from app.features.evaluations.service import validated_evidence
-
     question = Message(id="question", round_no=0, speaker="AI", content="你的薪资预期是多少？")
     answer = Message(id="answer", round_no=1, speaker="USER", content="预期在10K到12k之间。")
     draft = {"dimension": "logic", "roundNo": 1, "quote": "预期在 10K 到 12k 之间", "reason": "给出了具体区间。", "nextAction": "补充判断依据。"}
     result = validated_evidence([draft], [question, answer], None)
     assert len(result) == 1
-    # 入库引文必须仍是原话的一部分：成长看板的 SQL 逐字比对依赖这一点。
     assert result[0].quote in answer.content
-
     invented = dict(draft, quote="完全不存在的一句回答")
     assert validated_evidence([invented], [question, answer], None) == []
-

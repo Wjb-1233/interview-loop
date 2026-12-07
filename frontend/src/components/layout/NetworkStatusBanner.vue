@@ -1,16 +1,12 @@
 <script setup lang="ts">
-// 在线状态由父组件统一探测（navigator.onLine + 请求失败兜底）后传入，本组件只负责呈现，不发任何请求
 defineProps<{
   isOnline: boolean
 }>()
 </script>
 
 <template>
-  <!-- 用 Transition 包住条件渲染：离线时淡入下滑，恢复后淡出，动画类名在下方 scoped 样式里 -->
   <Transition name="network-banner">
-    <!-- 只在离线时出现；role=status + aria-live=polite 让断网提示被辅助技术读出来而不打断当前朗读 -->
     <div v-if="!isOnline" class="network-status" role="status" aria-live="polite">
-      <!-- 警示色圆点，纯装饰 -->
       <span class="network-dot" aria-hidden="true" />
       网络连接已断开，请恢复网络后重试训练提交或报告加载。
     </div>

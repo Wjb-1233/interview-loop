@@ -4,9 +4,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { api, errorMessage } from '@/lib/api'
 import type { ApiEnvelope, Scene } from '@/lib/types'
 
-// 入口：列表里选练习方式时把场景与模式交回父级，由父级跳到训练页
 const emit = defineEmits<{ start: [scene: Scene, mode: 'text' | 'voice' | 'video'] }>()
-// 页面状态：列表数据、加载/保存标记；editingId 非空即“编辑”，为空即“新建”
 const scenes = shallowRef<Scene[]>([])
 const loading = shallowRef(true)
 const error = shallowRef('')
@@ -14,7 +12,6 @@ const saving = shallowRef(false)
 const editingId = ref<string | null>(null)
 const showForm = ref(false)
 
-// 编辑器表单结构：与后端 MyScenePayload 字段一一对应，questions 是必问题数组
 interface QuestionDraft { text: string; dimension: string }
 interface FormState {
   title: string
@@ -30,11 +27,9 @@ interface FormState {
   questions: QuestionDraft[]
 }
 
-// 下拉选项常量：面试阶段与考察维度，提交时按中文字符串存
 const CATEGORIES = ['HR 初面', '技术一面', '技术二面/复面', '交叉面/总监面', 'HRBP/HR 终面', '大老板/高管终面', '基础能力提升', '自定义']
 const DIMENSIONS = ['内容与逻辑', '贴合问题', '信息完整', '表达干净']
 
-// 新建时的空白表单：默认给两条空问题，对应“至少两题”的后端校验
 function blank(): FormState {
   return {
     title: '',
@@ -62,7 +57,6 @@ const jdPosition = ref('')
 const drafting = ref(false)
 const draftNote = ref('')
 
-// 调 POST /my-scenes/draft-from-jd（参数 jd、position）让模型按 JD 起草，只填表单不落库
 async function draftFromJd(): Promise<void> {
   if (drafting.value) return
   if (jdText.value.trim().length < 80) {
@@ -89,7 +83,6 @@ async function draftFromJd(): Promise<void> {
       jd: jdText.value.trim(),
       position: jdPosition.value.trim() || '目标岗位',
     })
-    // 响应包在 data 信封里；degraded=true 表示模型不可用走了规则兜底，要提示用户逐条改
     const data = response.data.data
     form.value = {
       title: data.title,
@@ -114,10 +107,8 @@ async function draftFromJd(): Promise<void> {
     drafting.value = false
   }
 }
-// 已用条数：模板显示为“count / 50”的配额提示（真实上限以后端返回的 limit 为准）
 const count = computed(() => scenes.value.length)
 
-// GET /my-scenes：返回 items/count/limit，items 里 mine=true 表示属于当前用户
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -130,7 +121,6 @@ async function load(): Promise<void> {
   }
 }
 
-// 新建：清掉编辑态与错误，展开空白表单
 function openCreate(): void {
   editingId.value = null
   form.value = blank()
@@ -138,7 +128,6 @@ function openCreate(): void {
   error.value = ''
 }
 
-// 编辑：把场景回填成表单；questionBank 兼容两种历史形态（纯字符串 / 带 dimension 的对象）
 function openEdit(scene: Scene): void {
   editingId.value = scene.id
   const bank = scene.questionBank ?? []
@@ -162,19 +151,16 @@ function openEdit(scene: Scene): void {
   error.value = ''
 }
 
-// 必问题上限 8 条，与后端限制一致（下限 2 条见 removeQuestion）
 function addQuestion(): void {
   if (form.value.questions.length >= 8) return
   form.value.questions.push({ text: '', dimension: '内容与逻辑' })
 }
 
-// 至少保留 2 条：少于此数后端会拒绝保存
 function removeQuestion(index: number): void {
   if (form.value.questions.length <= 2) return
   form.value.questions.splice(index, 1)
 }
 
-// 保存：先本地清洗（去空白、丢空题、至少两题），再按 editingId 走 PATCH 更新或 POST 新建
 async function save(): Promise<void> {
   if (saving.value) return
   const questions = form.value.questions
@@ -207,7 +193,6 @@ async function save(): Promise<void> {
   }
 }
 
-// 删除：confirm 二次确认；后端只删场景，已有训练记录保留
 async function remove(scene: Scene): Promise<void> {
   if (!confirm(`删除「${scene.title}」？已有训练记录会保留。`)) return
   try {
@@ -224,7 +209,6 @@ const publicScenes = shallowRef<Scene[]>([])
 const copyFrom = ref('')
 const copying = ref(false)
 
-// 拉内置场景（GET /scenes?size=100）供“复制内置场景”下拉用；只留非自建项，失败静默置空
 async function loadPublicScenes(): Promise<void> {
   try {
     const response = await api.get<ApiEnvelope<Scene[]>>('/scenes', { params: { size: 100 } })
@@ -234,7 +218,6 @@ async function loadPublicScenes(): Promise<void> {
   }
 }
 
-// 复制：POST /my-scenes/from-scene/{id} 生成属于我的副本，随后直接打开编辑器让用户改
 async function copyFromScene(): Promise<void> {
   if (!copyFrom.value || copying.value) return
   copying.value = true
@@ -251,10 +234,8 @@ async function copyFromScene(): Promise<void> {
 }
 
 // 试练方式：文字 / 语音 / 视频
-// 试练方式（文字/语音/视频）统一从这里转成父级事件，列表三个按钮都走它
 function practiceByMode(scene: Scene, mode: 'text' | 'voice' | 'video'): void { emit('start', scene, mode) }
 
-// 进页先拉自己的场景，再拉内置场景（复制下拉要用）
 onMounted(async () => {
   await load()
   await loadPublicScenes()
@@ -262,7 +243,6 @@ onMounted(async () => {
 </script>
 
 <template>
-  <!-- 页面四块：标题区、从 JD 起草、编辑器（按需展开）、我的场景列表 -->
   <div class="page my-scenes">
     <header class="page-heading">
       <div>
@@ -272,7 +252,6 @@ onMounted(async () => {
       </div>
       <div class="hero-actions">
         <span class="count">{{ count }} / 50</span>
-        <!-- 从内置场景复制：选中后点复制，会调 copyFromScene 生成副本并进入编辑 -->
         <select v-model="copyFrom" class="field copy-select" aria-label="选择要复制的内置场景">
           <option value="">从内置场景复制…</option>
           <option v-for="item in publicScenes" :key="item.id" :value="item.id">{{ item.title }}</option>
@@ -280,22 +259,18 @@ onMounted(async () => {
         <button class="button secondary" type="button" :disabled="!copyFrom || copying" @click="copyFromScene">
           {{ copying ? '复制中…' : '复制' }}
         </button>
-        <!-- 新建场景：打开空白表单 -->
         <button class="button" type="button" @click="openCreate">新建场景</button>
       </div>
     </header>
 
-    <!-- 错误与加载提示：错误来自任意接口，统一渲染在这一处 -->
     <p v-if="error" class="error-banner">{{ error }}</p>
     <p v-if="loading" class="hint">正在加载…</p>
 
-    <!-- 空态：还没有自建场景时给引导，表单展开时不显示 -->
     <section v-if="!loading && !scenes.length && !showForm" class="empty panel">
       <h2>还没有自建场景</h2>
       <p>把要面的岗位、JD 要求、想问的问题填进去，就能按自己的情况练。</p>
     </section>
 
-    <!-- JD 起草面板：贴 JD → 一键出草稿 → 进编辑器确认后才保存 -->
     <section class="jd-draft panel" aria-label="从 JD 起草">
       <header>
         <div>
@@ -313,14 +288,12 @@ onMounted(async () => {
       <p v-if="draftNote" class="draft-note">{{ draftNote }}</p>
     </section>
 
-    <!-- 编辑器：新建与编辑共用一套表单，靠 editingId 决定标题与提交方式 -->
     <section v-if="showForm" class="editor panel">
       <header>
         <h2>{{ editingId ? '编辑场景' : '新建场景' }}</h2>
         <button type="button" class="mini" @click="showForm = false">收起</button>
       </header>
 
-      <!-- 基础信息：标题/行业/岗位/面试官角色/面试阶段/难度 -->
       <div class="grid">
         <label>标题<input v-model="form.title" class="field" maxlength="60" placeholder="例：字节跳动-后端开发-二面" /></label>
         <label>行业<input v-model="form.industry" class="field" maxlength="30" /></label>
@@ -338,12 +311,10 @@ onMounted(async () => {
         </label>
       </div>
 
-      <!-- 内容三件套：背景、考察目标、开场白，留空由后端按岗位或角色补默认 -->
       <label>背景<textarea v-model="form.background" class="field" rows="2" maxlength="500" placeholder="公司/团队/业务背景；留空会按岗位自动补一句" /></label>
       <label>考察目标<textarea v-model="form.goal" class="field" rows="2" maxlength="300" placeholder="这场想练什么" /></label>
       <label>开场白<input v-model="form.openingLine" class="field" maxlength="200" placeholder="留空由面试官开场" /></label>
 
-      <!-- 必问题：2–8 条，每条带一个考察维度，提交时维度可为空 -->
       <div class="questions">
         <div class="questions-head">
           <span>必问题（2–8 条）</span>
@@ -365,7 +336,6 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- 我的场景列表：每条可三种方式开练，也能编辑或删除 -->
     <section v-if="scenes.length" class="scene-list">
       <article v-for="scene in scenes" :key="scene.id" class="scene-item panel">
         <div class="scene-main">

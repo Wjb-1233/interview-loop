@@ -4,16 +4,11 @@ import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
 
 const props = defineProps<{ text: string }>()
-// html:false 让 markdown-it 不解析内联 HTML，linkify:false 避免把任意 URL 自动变成链接，
-// breaks:true 保持模型输出的换行（报告摘要里换行是有意义的分段）。
-// 渲染出来仍要过一遍 DOMPurify：内容来自大模型，属于不可信输入，宁可多一层。
 const renderer = new MarkdownIt({ html: false, linkify: false, breaks: true })
-// 每次 text 变化重新渲染 + 消毒；v-html 的内容必须经过这里，不允许直接插值。
 const html = computed(() => DOMPurify.sanitize(renderer.render(props.text)))
 </script>
 
 <template>
-  <!-- 唯一用 v-html 的地方：html 已由 markdown-it + DOMPurify 双重处理，见 script 顶部注释 -->
   <div class="markdown-body" v-html="html" />
 </template>
 

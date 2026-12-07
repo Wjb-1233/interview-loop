@@ -11,9 +11,6 @@ import type { ApiEnvelope, Scene } from '@/lib/types'
 import { DIFFICULTY_LEVELS } from '@/lib/sceneTaxonomy'
 import SelectField from '@/components/ui/SelectField.vue'
 
-// 场景选择页：拉全部公共场景（一次取 100 条，筛选在前端做，见 useSceneFilters），
-// 选中场景后由本页发起「准备会话」并把用户送去对应的训练路由。
-// tab=mine 表示切到「我的场景」，用 URL query 而不是内部状态，刷新/分享能保留在同一视角。
 const router = useRouter()
 const route = useRoute()
 const mine = shallowRef(route.query.tab === 'mine')
@@ -21,10 +18,8 @@ watch(() => route.query.tab, (tab) => { mine.value = tab === 'mine' })
 const scenes = shallowRef<Scene[]>([])
 const loading = shallowRef(true)
 const error = shallowRef('')
-// 非空即表示「开始面试」弹窗打开：里面存用户点的是哪张卡片、哪个通道，确认后才真正建会话。
 const startSelection = shallowRef<{ scene: Scene; mode: 'text' | 'voice' | 'video' } | null>(null)
 const advanced = shallowRef(false)
-// 追问强度是跨场次偏好，存 localStorage 而不是跟着会话走：同一个用户下次还想用压力面。
 const DEPTH_KEY = 'yanjie-interview-depth'
 const depth = shallowRef<'STANDARD' | 'THREE_LAYER' | 'PRESSURE'>(
   (localStorage.getItem(DEPTH_KEY) as 'STANDARD' | 'THREE_LAYER' | 'PRESSURE') || 'STANDARD',
@@ -43,8 +38,6 @@ const {
 
 onMounted(() => { void load() })
 
-// GET /scenes?size=100 -> Scene[]：一次取满，行业/岗位/难度/关键词这些筛选全在前端完成，
-// 避免每次改筛选都打一次接口（场景总量小，一次拉全更跟手）。
 async function load() {
   loading.value = true
   try {
@@ -54,17 +47,11 @@ async function load() {
   finally { loading.value = false }
 }
 
-// POST /scenes/{id}/favorite 是「取反」语义，不带期望值；返回值里的 favorite 才是最终状态，
-// 所以按服务端结果局部替换那一项（不做乐观更新，收藏失败时图标就不会莫名闪一下）。
 async function toggleFavorite(scene: Scene) {
   const response = await api.post<ApiEnvelope<{ favorite: boolean }>>(`/scenes/${scene.id}/favorite`)
   scenes.value = scenes.value.map((item) => item.id === scene.id ? { ...item, favorite: response.data.data.favorite } : item)
 }
 
-// 场景卡片上的「专项练习」：POST /training-sessions 直接用 mode=DRILL 建会话，不录音也不录像，
-// 所以不用走 prepare（prepare 会带 jd/简历并初始化录音通道）。
-// 若当前是从训练计划点进来的，带上 planId/taskKey，后端才会把这次练习回写到计划任务上。
-// 返回值就是会话 id，拿到即跳 /training/{id}，没有中间弹窗。
 async function startDrill(scene: Scene): Promise<void> {
   startError.value = ''
   try {
@@ -80,10 +67,6 @@ async function startDrill(scene: Scene): Promise<void> {
   }
 }
 
-// 卡片上的开始按钮统一入口：drill 直接建会话（上面的 startDrill），其余三种通道先开弹窗收集
-// 简历/JD/时长，再由 confirmStart 发 prepare。
-// 从训练计划进来的场次，通道由计划里的 query.channel 决定（AUTO 计划已经算好了用哪种），
-// 用户点哪个按钮都按计划走，避免绕开计划要求的通道。
 function start(scene: Scene, mode: 'text' | 'voice' | 'video' | 'drill') {
   if (mode === 'drill') {
     void startDrill(scene)
@@ -94,13 +77,6 @@ function start(scene: Scene, mode: 'text' | 'voice' | 'video' | 'drill') {
   startSelection.value = { scene, mode }
 }
 
-// 真正创建训练会话的一步：POST /training-sessions/prepare（multipart FormData，因为要带简历文件）。
-// 表单字段：sceneId 场景、channel 通道（TEXT/VOICE/VIDEO）、evidenceDriven 固定 true（要求答案有事实依据）、
-// depth 追问强度、duration 计划时长（秒）、jd 岗位描述文本、file 简历、可选 planId+taskKey（计划回写用）。
-// 返回 { id, channel, depth }：id 就是 sessionId，channel/depth 以后端为准（后端可能按计划或场景调整），
-// 所以跳转判断用 prepared.channel 而不是本地 mode。
-// 这是慢接口（要解析简历 + 出题），必须用 MODEL_REQUEST_TIMEOUT_MS。
-// starting 既做并发闸门也做弹窗按钮的 loading。
 async function confirmStart(options: { file: File | null; jd: string; duration: number }): Promise<void> {
   if (!startSelection.value || starting.value) return
   const { scene, mode } = startSelection.value
@@ -119,8 +95,6 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
     const response = await api.post<ApiEnvelope<{ id: string; channel: string; depth: string }>>('/training-sessions/prepare', form, { timeout: MODEL_REQUEST_TIMEOUT_MS })
     const prepared = response.data.data
     startSelection.value = null
-    // 跳转时把 sessionId/sceneId/depth/duration 带在 query 上：语音/视频页不重新请求会话就能立刻开始录音，
-    // TEXT 直接进 /training/{id}（该页会用 id 拉完整会话）。
     const query = { sessionId: prepared.id, sceneId: scene.id, depth: prepared.depth, duration: String(options.duration), ...(planId.value && taskKey.value ? { planId: planId.value, taskKey: taskKey.value } : {}) }
     if (prepared.channel === 'TEXT') await router.push({ name: 'training', params: { id: prepared.id }, query })
     else await router.push({ name: prepared.channel === 'VIDEO' ? 'video' : 'voice', query })
@@ -131,7 +105,6 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
 </script>
 
 <template>
-  <!-- 场景选择页：标题区 + 公共/我的场景切换 + 筛选器 + 场景卡片网格（点击卡片弹出开始面试弹窗） -->
   <div class="page">
     <header class="scene-head">
       <div class="head-copy">
@@ -141,14 +114,12 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
       </div>
       <div class="head-side">
         <span>{{ catalogScenes.length }} 场</span>
-        <!-- 场景来源切换：公共场景读 /scenes；我的场景交给 MyScenesPanel 自己取数据（接口不同） -->
         <nav class="scene-tabs" aria-label="场景来源"><button class="button secondary" :aria-pressed="!mine" @click="mine = false">公共场景</button><button class="button secondary" :aria-pressed="mine" @click="mine = true">我的场景</button><RouterLink class="button secondary" to="/favorites">收藏场景</RouterLink></nav>
       </div>
     </header>
 
     <MyScenesPanel v-if="mine" @start="start" />
     <template v-else>
-    <!-- 从训练计划进来的提示条：告诉用户这是计划指定场景，并要求至少 6 轮才会被计划采纳 -->
     <div v-if="planId" class="plan-notice">
       这是训练计划中的指定场景。请创建新会话，完成至少 6 轮对话并查看评分。
     </div>
@@ -158,7 +129,6 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
     <section class="scene-catalog" aria-label="选择面试场景">
       <div class="catalog-heading"><h2>场景</h2><span>{{ visibleScenes.length }} 个</span></div>
       <div v-if="recommendedSceneId" class="focus-notice">已打开指定训练场景。<RouterLink to="/scenes">查看全部场景 →</RouterLink></div>
-      <!-- 指定场景（recommendedSceneId）时不显示筛选器：用户是从计划点进来的，不需要再挑 -->
       <div v-else class="filters panel">
         <div class="filter-row">
           <SelectField :model-value="activeIndustry" :options="industries.map((item) => ({ value: item, label: item }))" aria-label="按行业筛选" @update:model-value="activeIndustry = $event" />
@@ -171,7 +141,6 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
             <button v-for="category in categories" :key="category" type="button" role="tab" :aria-selected="activeCategory === category" :class="{ active: activeCategory === category }" @click="activeCategory = category">{{ category }}</button>
           </div>
         </div>
-        <!-- 追问强度与难度说明折在「更多设置」里：默认收起，避免首屏选项过多 -->
         <button class="more-toggle" type="button" @click="advanced = !advanced">{{ advanced ? '收起设置' : '更多设置' }}</button>
         <div v-if="advanced" class="extra-settings">
           <div class="depth-picker" role="group" aria-label="追问强度">
@@ -184,14 +153,12 @@ async function confirmStart(options: { file: File | null; jd: string; duration: 
         </div>
       </div>
     </section>
-    <!-- 数据加载三态：骨架屏 -> 卡片网格 -> 空状态，避免请求中显示「没有匹配的场景」误导用户 -->
     <section v-if="loading" class="scene-grid"><div v-for="n in 4" :key="n" class="skeleton scene-loading" /></section>
     <section v-else-if="visibleScenes.length" class="scene-grid">
       <SceneCard v-for="scene in visibleScenes" :key="scene.id" :scene="scene" @start="start" @favorite="toggleFavorite" />
     </section>
     <div v-else class="empty panel">没有匹配的场景。换一个关键词，或选择其他分类。</div>
     </template>
-    <!-- 开始面试弹窗：收集简历/JD/时长，确认后走 confirmStart（POST /training-sessions/prepare） -->
     <InterviewStartDialog
       v-if="startSelection"
       :scene="startSelection.scene"
