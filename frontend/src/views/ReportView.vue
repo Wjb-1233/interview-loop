@@ -108,7 +108,7 @@ const weeklyActions = computed<PlannedAction[]>(() => {
   const evidence = current.evidence.find((item) => item.dimension === weakest)
   if (evidence) {
     actions.push({
-      title: `先把「${labels[weakest]}」这一维拉起来`,
+      title: `先练习「${labels[weakest]}」`,
       detail: evidence.nextAction || evidence.reason || '按证据里的问题重写这一轮回答。',
       label: '去改这句',
       to: {
@@ -826,6 +826,8 @@ onMounted(async () => {
 
 
 
+.actions-card { padding:24px 28px; margin-top:22px }
+.actions-card h2 { margin:0; font-size:18px }
 .actions-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .actions-card header span { color: var(--text-3); font-size: 11.5px; }
 .actions-card ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
@@ -855,11 +857,6 @@ onMounted(async () => {
 .attempt-item header strong { margin-left: auto; color: var(--text); font-size: 12.5px; }
 .attempt-item p { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; line-height: 1.75; }
 .attempt-item .attempt-missing { color: var(--text-3); font-size: 11px; }
-.dims .dimension-link { padding:5px 0; border:0; background:transparent; font:600 13px var(--font-ui); color:var(--accent-strong); text-align:left; cursor:pointer }
-.dims .dimension-link:hover { text-decoration:underline; text-underline-offset:4px }
-.replay-item:target { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:5px; scroll-margin-top:35px }
-.sample-line { display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-2); margin:16px 0 }
-.sample-line span+span { border-left:1px solid var(--border-bright); padding-left:16px }
 </style>
 <style scoped>
 .report-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
@@ -912,7 +909,7 @@ onMounted(async () => {
 .suggestions { margin-top: 40px; }
 .dims .dimension-link { padding:5px 0; border:0; background:transparent; font:600 13px var(--font-ui); color:var(--accent-strong); text-align:left; cursor:pointer }
 .dims .dimension-link:hover { text-decoration:underline; text-underline-offset:4px }
-.replay-item:target { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:5px; scroll-margin-top:35px }
+.replay-item:target { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:5px; scroll-margin-top:88px }
 .sample-line { display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-2); margin:16px 0 }
 .sample-line span+span { border-left:1px solid var(--border-bright); padding-left:16px }
 </style>

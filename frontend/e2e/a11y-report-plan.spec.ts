@@ -71,6 +71,10 @@ test('报告页与计划页无障碍', async ({ page, request }) => {
   await page.goto(`/report/${sessionId}`)
   await expect(page.getByRole('heading', { name: /训练报告|这一场|这次表达/ }).first()).toBeVisible()
   await scan(page, '训练报告页')
+  await page.getByRole('button', { name: '查看内容与逻辑的原话依据' }).click()
+  await page.getByRole('link', { name: '定位到对话回放 ↓' }).click()
+  await expect(page.locator('.replay-item:target')).toBeInViewport()
+  await expect(page.locator('.replay-item:target')).toContainText('三段实习')
 
   await page.goto('/plan')
   await expect(page.locator('main')).toBeVisible()

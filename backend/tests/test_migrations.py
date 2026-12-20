@@ -13,6 +13,7 @@ BUSINESS_TABLES = {
     "favorites",
     "scripts",
     "training_sessions",
+    "turn_receipts",
     "resume_contexts",
     "messages",
     "evaluations",
@@ -73,3 +74,17 @@ def test_degraded_migration_marks_existing_fallback_reports(tmp_path: Path) -> N
     with sqlite3.connect(database) as connection:
         degraded = connection.execute("SELECT degraded FROM evaluations WHERE id = 'report-1'").fetchone()
     assert degraded == (1,)
+
+
+def test_pending_jobs_use_ordered_index(tmp_path: Path):
+    database = tmp_path / "queue.db"
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", f"sqlite+aiosqlite:///{database.as_posix()}")
+    command.upgrade(config, "head")
+    with sqlite3.connect(database) as db:
+        plan = db.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM lesson_video_jobs "
+            "WHERE status='PENDING' ORDER BY updated_at, id LIMIT 1"
+        ).fetchall()
+    assert any("idx_lesson_queue" in row[-1] for row in plan)
+    assert not any("TEMP B-TREE" in row[-1] for row in plan)

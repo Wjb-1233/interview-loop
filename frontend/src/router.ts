@@ -29,7 +29,7 @@ const router = createRouter({
     { path: '/admin/learners/:id', name: 'admin-learner', component: () => import('@/views/LearnerReportView.vue'), meta: { admin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
-  scrollBehavior: (to) => /^#answer-\d+$/.test(to.hash) ? { el: to.hash, top: 36 } : { top: 0 },
+  scrollBehavior: (to) => /^#answer-\d+$/.test(to.hash) ? { el: to.hash, top: 88 } : { top: 0 },
 })
 
 router.beforeEach(async (to) => {

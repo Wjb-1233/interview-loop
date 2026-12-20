@@ -136,7 +136,7 @@ defineExpose({ showDimension })
 .resume-reference,.dialogue > div,.reason-grid > div { border:1px solid var(--border);background:var(--card); }
 .resume-reference { border-left:1px solid var(--accent); }
 .dialogue mark { background:rgba(154,163,181,.16);color:var(--text); }
-.evidence-panel { scroll-margin-top:24px }
+.evidence-panel { scroll-margin-top:84px }
 .source-line { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap }
 .source-line a { color:var(--accent-strong); font-size:13px; font-weight:600 }
 .dimension-tabs button:focus-visible { outline-offset:3px; outline:2px solid var(--accent) }

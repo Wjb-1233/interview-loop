@@ -402,14 +402,6 @@ function submit() {
 .timer-row b { color: var(--text); font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
 .timer-row .overtime b { color: var(--accent-strong); }
 .remaining { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; }
-.round-index { display:flex; align-items:center; gap:18px; padding:12px 26px; border-bottom:1px solid var(--divider); background:var(--card); font-size:12px; color:var(--text-2); }
-.round-index div { flex:1; display:flex; gap:5px; flex-wrap:wrap }
-.round-index button { flex:1; min-width:28px; max-width:64px; padding:5px; background:var(--accent-soft); color:var(--accent-strong); border:0; border-radius:5px; font:600 12px var(--font-num); cursor:pointer }
-.round-index button:disabled { background:var(--bg-2); color:var(--text-3); cursor:default }
-.round-index .next:disabled { color:var(--accent-strong); box-shadow:inset 0 0 0 1px var(--accent) }
-.round-index button:enabled:hover,.round-index button:focus-visible { background:var(--accent-strong); color:var(--on-solid) }
-.message:focus { outline:2px solid var(--accent); outline-offset:5px; border-radius:var(--radius) }
-@media(max-width:700px) { .round-index { padding:10px 14px; gap:10px } .round-index div {display:grid; grid-template-columns:repeat(6,1fr)} }
 </style>
 <style scoped>
 .dialogue-header { padding: 20px 26px; }
