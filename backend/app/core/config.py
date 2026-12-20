@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     model_daily_quota: int = Field(default=400, ge=10, le=100000)
     # remotion 在本机多进程渲染会卡死（详见交付说明），默认走纯 Python 引擎，演示更可靠
     lesson_video_engine: str = "python"
+    embedded_lesson_worker: bool = True
     # 单次渲染硬超时：超时即判定失败并让 worker 继续下一个任务
     lesson_video_timeout_seconds: float = Field(default=480.0, ge=1.0, le=3600.0)
     evaluation_samples: int = Field(default=3, ge=1, le=3)
@@ -91,7 +92,7 @@ class Settings(BaseSettings):
     doubao_tts_speaker: str = "saturn_zh_female_keainvsheng_tob"
     doubao_tts_emotion: str = "gentle"
 
-    # 在线数字人（Simli）：密钥只在服务端换 5 分钟会话令牌，为空则前端回退本地 3D 形象
+    # 在线数字人（Simli）：密钥只在服务端换 5 分钟会话令牌，为空时视频面试提示未配置
     simli_api_key: str = ""
     simli_face_id: str = "14c60d62-6ebf-424d-b626-1f4f91c33b04"
 

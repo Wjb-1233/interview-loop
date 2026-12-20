@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -233,18 +233,21 @@ async def _claim_next_job(session: AsyncSession) -> tuple[LessonVideoJob, bool] 
     job = await session.scalar(
         select(LessonVideoJob)
         .where(LessonVideoJob.status == "PENDING")
-        .order_by(LessonVideoJob.updated_at.asc())
+        .order_by(LessonVideoJob.updated_at.asc(), LessonVideoJob.id)
         .limit(1)
+        .with_for_update(skip_locked=True)
     )
     if job is None:
         return None
     force = job.stage == FORCE_STAGE
-    job.status = "RUNNING"
-    job.progress = 0
-    job.stage = QUEUED_STAGE
-    job.updated_at = _now()
+    # SQLite ignores FOR UPDATE. Only the winner of this transition can render.
+    claimed = await session.execute(
+        update(LessonVideoJob)
+        .where(LessonVideoJob.id == job.id, LessonVideoJob.status == "PENDING")
+        .values(status="RUNNING", progress=0, stage=QUEUED_STAGE, updated_at=_now())
+    )
     await session.commit()
-    return job, force
+    return (job, force) if claimed.rowcount == 1 else None
 
 
 def _progress_reporter(session: AsyncSession, job: LessonVideoJob) -> Progress:

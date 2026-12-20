@@ -61,32 +61,6 @@ async def _recording_janitor() -> None:
         await _asyncio.sleep(6 * 3600)
 
 
-LESSON_VIDEO_POLL_SECONDS = 3
-
-
-async def _lesson_video_worker() -> None:
-    """每 3 秒取一条待办微课视频任务渲染；单并发，异常不外抛。"""
-    import asyncio as _asyncio
-
-    from app.db.base import session_factory as _session_factory
-    from app.features.plans.lesson_videos import fail_overdue_jobs, process_next_job, reset_stale_jobs
-
-    try:
-        async with _session_factory() as db:
-            await reset_stale_jobs(db)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("lesson_video.reset_failed error_type=%s", type(exc).__name__)
-    while True:
-        try:
-            async with _session_factory() as db:
-                # 运行期看门狗：进程被杀/线程卡死留下的 RUNNING 不会永久堵住单并发队列
-                await fail_overdue_jobs(db)
-                await process_next_job(db)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("lesson_video.worker_failed error_type=%s", type(exc).__name__)
-        await _asyncio.sleep(LESSON_VIDEO_POLL_SECONDS)
-
-
 async def warmup_models() -> None:
     """后台预热语音与人脸模型，避免第一个用户等 20 多秒。"""
     import asyncio as _asyncio
@@ -135,10 +109,12 @@ async def _application_services():
         janitor_task = _asyncio.create_task(_recording_janitor())
 
     lesson_video_task = None
-    if settings.environment != "test":
+    if settings.environment != "test" and settings.embedded_lesson_worker:
         import asyncio as _asyncio
 
-        lesson_video_task = _asyncio.create_task(_lesson_video_worker())
+        from app.lesson_worker import run_worker
+
+        lesson_video_task = _asyncio.create_task(run_worker())
     try:
         yield
     finally:

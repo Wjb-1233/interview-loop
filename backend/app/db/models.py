@@ -301,7 +301,7 @@ class TrainingPlan(Base):
 
 
 class LessonVideoJob(Base):
-    """微课视频后台生成任务：admin 进程内的 worker 单并发消费，前端轮询进度。"""
+    """微课视频后台生成任务，由渲染进程认领，前端轮询进度。"""
 
     __tablename__ = "lesson_video_jobs"
 

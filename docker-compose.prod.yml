@@ -33,14 +33,17 @@ services:
       retries: 12
 
   backend:
+    image: interview-loop-backend:local
+    pull_policy: never
     build:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
     env_file:
       - .env
-    environment:
+    environment: &backend-environment
       ENVIRONMENT: production
+      EMBEDDED_LESSON_WORKER: "false"
       DATABASE_URL: mysql+asyncmy://${MYSQL_USER:-career}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-career_coach}?charset=utf8mb4
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       REDIS_ENABLED: "true"
@@ -68,6 +71,25 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
+
+  lesson-worker:
+    image: interview-loop-backend:local
+    pull_policy: never
+    command: ["python", "-m", "app.lesson_worker"]
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment: *backend-environment
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - lessons:/app/static/lessons
+      - tts:/app/static/tts
+      - models:/app/.models
+    healthcheck:
+      disable: true
 
   web:
     build:

@@ -303,3 +303,21 @@ def test_state_endpoint_reports_each_status(queue):
     assert failed["status"] == "FAILED"
     assert failed["error"] == "渲染超时"
     assert failed["url"] is None
+
+
+def test_two_workers_can_only_claim_one_pending_job_once(queue):
+    client, plan_id = queue
+    drop_other_jobs(plan_id)
+    job_id = client.post(VIDEO_URL.format(plan_id=plan_id), json={}).json()["data"]["jobId"]
+
+    async def claim():
+        async with session_factory() as db:
+            result = await lesson_videos._claim_next_job(db)
+            return result[0].id if result else None
+
+    async def compete():
+        return await asyncio.gather(claim(), claim())
+
+    winners = asyncio.run(compete())
+    assert winners.count(job_id) == 1
+    assert winners.count(None) == 1
