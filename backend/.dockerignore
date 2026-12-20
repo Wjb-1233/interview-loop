@@ -6,3 +6,8 @@ tests
 *.pyc
 .env
 .env.*
+.tmp-*
+docs
+static
+.models
+reports

@@ -1,4 +1,4 @@
-# 生产镜像：单进程 uvicorn（后台任务 worker 与 Web 同进程，见部署指南）
+# 生产镜像：单进程 uvicorn（后台任务 worker 与 Web 同进程）
 FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

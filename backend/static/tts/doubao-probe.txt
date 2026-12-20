@@ -1,2 +1,0 @@
-file 'doubao-probe-part0.wav'
-file 'doubao-probe-part1.wav'

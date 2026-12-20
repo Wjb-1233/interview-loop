@@ -1,68 +1,56 @@
+# 编辑器和本地环境
 .idea/
 .vscode/
 .env
+.env.*
+!.env.example
+!.env.production.example
 *.log
+*.db
+data/
+backups/
+
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
-backend/.venv/
-backend/*.db
-frontend/node_modules/
+.venv/
+.coverage
+/backend/.models/
+/backend/.tmp-*
+/backend/static/recordings/
+/backend/static/lessons/
+/backend/static/tts/
+/backend/reports/
+
+# 前端、浏览器测试和微课渲染
+node_modules/
+*.tsbuildinfo
 /dist/
 /build/
 /frontend/dist/
 /frontend/build/
-frontend/*.tsbuildinfo
-data/
-backups/
-.tools/
+/frontend/playwright-report/
+/frontend/test-results/
+/video/out/
+/video/.design-err.txt
+/video/public/narration-*.wav
+/video/public/narration-*.mp3
 
-
-# 本地截图/设计预览/工具产物
-.analysis/
-.design/
-.dsh-vision-toolkit/
-*.db
-资料_Python版/
-
-
-# Remotion 渲染产物与依赖
-video/node_modules/
-video/out/
-backend/static/lessons/*.mp4
-backend/.models/
-
-# 本地工具（ffmpeg 二进制、remotion 缓存）
-tools/remotion/
-tools/ffmpeg/
-
-
-# 面试录制文件（本地存储，不进仓库）
-backend/static/recordings/
-
-# 微课渲染中间文件与试听缓存
-backend/static/lessons/.remotion-*/
-backend/static/tts/*.wav
-backend/static/tts/*.mp3
-backend/static/tts/.preview-*/
-video/public/narration-*.wav
-backend/static/tts/samples/*.mp3
-backend/static/lessons/*.mp3
-
-# 运行期缓存与本地草稿
-backend/static/lessons/*.json
-docs/evidence/
-video/public/narration-*.mp3
-# E2E 产物
-frontend/playwright-report/
-frontend/test-results/
-backend/e2e.db
-
-# 本地临时脚本与产物
-_work/
-research/runs/
-backend/.coverage
-
-# 本地构建产物与临时目录（图表产物、探针脚本）
-.archify/
-_tmp/
+# 本地资料、工具与分析产物
+/.resume-work/
+/.archify/
+/.analysis/
+/.design/
+/.dsh-vision-toolkit/
+/.tools/
+/tools/
+/_tmp/
+/_work/
+/docs/
+/backend/docs/
+/research/
+/资料_Python版/
+/项目骨架图.html
+/frontend/build-notes-index.mjs
+/frontend/split-notes.mjs

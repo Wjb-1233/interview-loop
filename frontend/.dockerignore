@@ -1,3 +1,5 @@
 node_modules
+build-notes-index.mjs
+split-notes.mjs
 dist
 *.tsbuildinfo
