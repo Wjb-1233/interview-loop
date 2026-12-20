@@ -4,10 +4,13 @@ import argparse
 import asyncio
 import logging
 
+from sqlalchemy import update
+
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.base import engine, session_factory
 from app.db.migrations import assert_database_is_current
+from app.db.models import LessonVideoJob, now
 from app.features.plans.lesson_videos import (
     JOB_POLL_SECONDS,
     fail_overdue_jobs,
@@ -20,10 +23,28 @@ from app.infrastructure.rate_limit import rate_limiter
 logger = logging.getLogger(__name__)
 
 
+async def heartbeat(job_id: str, lease: str) -> None:
+    while True:
+        await asyncio.sleep(20)
+        async with session_factory() as db, db.begin():
+            result = await db.execute(
+                update(LessonVideoJob)
+                .where(
+                    LessonVideoJob.id == job_id,
+                    LessonVideoJob.lease_id == lease,
+                    LessonVideoJob.status == "RUNNING",
+                )
+                .values(updated_at=now())
+            )
+            if not result.rowcount:
+                return
+
+
 async def tick() -> None:
     async with session_factory() as db:
+        await reset_stale_jobs(db, timeout_seconds=120)
         await fail_overdue_jobs(db)
-        result = await process_next_job(db)
+        result = await process_next_job(db, heartbeat=heartbeat)
         if result:
             logger.info(
                 "lesson_video.processed job=%s status=%s", result["jobId"], result["status"]
@@ -31,8 +52,6 @@ async def tick() -> None:
 
 
 async def run_worker(*, once: bool = False) -> None:
-    async with session_factory() as db:
-        await reset_stale_jobs(db)
     if once:
         await tick()
         return

@@ -183,6 +183,16 @@ class TrainingSession(Base):
     task_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
+class TurnReceipt(Base):
+    """A key belongs to exactly one session and expires when that session is deleted."""
+
+    __tablename__ = "turn_receipts"
+    session_id: Mapped[str] = mapped_column(ForeignKey("training_sessions.id", ondelete="CASCADE"), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    response: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
 class ResumeContext(Base):
     __tablename__ = "resume_contexts"
     session_id: Mapped[str] = mapped_column(
@@ -317,7 +327,11 @@ class LessonVideoJob(Base):
     chapters: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTC_DATETIME, default=now, onupdate=now, nullable=False)
-    __table_args__ = (Index("idx_lesson_video_jobs_plan_task", "plan_id", "task_key"),)
+    lease_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    __table_args__ = (
+        Index("idx_lesson_video_jobs_plan_task", "plan_id", "task_key"),
+        Index("idx_lesson_queue", "status", "updated_at", "id"),
+    )
 
 
 class AuditLog(Base):

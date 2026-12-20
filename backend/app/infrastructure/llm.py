@@ -10,6 +10,7 @@ import httpx
 
 from app.core.config import Settings, settings
 from app.core.metrics import incr_event
+from app.infrastructure.model_guard import ModelGuard
 
 
 def record_usage(usage) -> None:
@@ -46,6 +47,7 @@ class LlmGateway:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.config = config
+        self._guard = ModelGuard(config)
         self._transport = transport
         self._pool: httpx.AsyncClient | None = None
         self._health_lock = asyncio.Lock()
@@ -169,8 +171,8 @@ class LlmGateway:
         if self.config.llm_json_mode:
             payload["response_format"] = {"type": "json_object"}
         async def request() -> httpx.Response:
-            incr_event('llm_attempts', 'json')
-            async with self._client() as client:
+            async with self._guard.request(), self._client() as client:
+                incr_event('llm_attempts', 'json')
                 response = await client.post("/chat/completions", json=payload)
                 response.raise_for_status()
                 return response
@@ -198,7 +200,7 @@ class LlmGateway:
             "max_tokens": max_tokens,
             "stream": True,
         }
-        async with self._client() as client:
+        async with self._guard.request(), self._client() as client:
             incr_event('llm_attempts', 'stream')
             usage = None
             async with client.stream("POST", "/chat/completions", json=payload) as response:

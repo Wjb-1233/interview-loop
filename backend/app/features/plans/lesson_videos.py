@@ -4,6 +4,7 @@ import asyncio
 import copy
 import json
 import logging
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Awaitable, Callable
@@ -124,12 +125,13 @@ async def enqueue_lesson_video_job(
 ) -> LessonVideoJob:
     """建一条待渲染任务；已有 DONE 或同键 PENDING/RUNNING 时不重复排队（幂等）。"""
     job = await _find_job(session, plan_id, task_key)
-    if job is not None and not force and job.status in {"DONE", "PENDING", "RUNNING"}:
+    if job is not None and (job.status == "RUNNING" or (not force and job.status in {"DONE", "PENDING"})):
         return job
     if job is None:
         job = LessonVideoJob(plan_id=plan_id, task_key=task_key, status="PENDING", progress=0)
         session.add(job)
     job.status = "PENDING"
+    job.lease_id = None
     job.progress = 0
     job.stage = FORCE_STAGE if force else QUEUED_STAGE
     job.engine = engine
@@ -192,10 +194,11 @@ async def reset_stale_jobs(session: AsyncSession, *, timeout_seconds: int = JOB_
         await session.scalars(
             select(LessonVideoJob).where(
                 LessonVideoJob.status == "RUNNING", LessonVideoJob.updated_at < cutoff
-            )
+            ).with_for_update(skip_locked=True)
         )
     ).all()
     for job in rows:
+        job.lease_id = None
         job.status = "PENDING"
         job.progress = 0
         job.stage = QUEUED_STAGE
@@ -215,10 +218,11 @@ async def fail_overdue_jobs(session: AsyncSession, *, seconds: float | None = No
         await session.scalars(
             select(LessonVideoJob).where(
                 LessonVideoJob.status == "RUNNING", LessonVideoJob.updated_at < cutoff
-            )
+            ).with_for_update(skip_locked=True)
         )
     ).all()
     for job in rows:
+        job.lease_id = None
         job.status = "FAILED"
         job.stage = FAILED_STAGE
         job.error = f"任务超过 {int(limit)} 秒无进展，已判定失败，请重试"
@@ -244,14 +248,27 @@ async def _claim_next_job(session: AsyncSession) -> tuple[LessonVideoJob, bool] 
     claimed = await session.execute(
         update(LessonVideoJob)
         .where(LessonVideoJob.id == job.id, LessonVideoJob.status == "PENDING")
-        .values(status="RUNNING", progress=0, stage=QUEUED_STAGE, updated_at=_now())
+        .values(status="RUNNING", lease_id=str(uuid4()), progress=0, stage=QUEUED_STAGE, updated_at=_now())
     )
     await session.commit()
     return (job, force) if claimed.rowcount == 1 else None
 
 
+async def _own_lease(session, job):
+    with session.no_autoflush:
+        owner = await session.scalar(
+            select(LessonVideoJob.id).where(
+                LessonVideoJob.id == job.id, LessonVideoJob.status == "RUNNING",
+                LessonVideoJob.lease_id == job.lease_id,
+            ).with_for_update()
+        )
+    if owner is None:
+        raise AppError(409, "RENDER_LEASE_LOST", "该渲染任务已由其他进程接管")
+
+
 def _progress_reporter(session: AsyncSession, job: LessonVideoJob) -> Progress:
     async def report(stage: str, progress: int) -> None:
+        await _own_lease(session, job)
         job.stage = stage
         job.progress = progress
         job.updated_at = _now()
@@ -260,19 +277,31 @@ def _progress_reporter(session: AsyncSession, job: LessonVideoJob) -> Progress:
     return report
 
 
-async def process_next_job(session: AsyncSession | None = None) -> dict | None:
+async def process_next_job(session: AsyncSession | None = None, *, heartbeat=None) -> dict | None:
     """worker 单次 tick：认领最老的一条 PENDING 并执行；没有任务时返回 None。"""
     if session is None:
         from app.db.base import session_factory
 
         async with session_factory() as opened:
-            return await process_next_job(opened)
+            return await process_next_job(opened, heartbeat=heartbeat)
     claimed = await _claim_next_job(session)
     if claimed is None:
         return None
     job, force = claimed
+    pulse = asyncio.create_task(heartbeat(job.id, job.lease_id)) if heartbeat else None
+    try:
+        return await _render_claimed(session, job, force)
+    finally:
+        if pulse:
+            pulse.cancel()
+            await asyncio.gather(pulse, return_exceptions=True)
+
+
+async def _render_claimed(session: AsyncSession, job: LessonVideoJob, force: bool) -> dict:
     plan = await session.get(TrainingPlan, job.plan_id)
     if plan is None:
+        await _own_lease(session, job)
+        job.lease_id = None
         job.status = "FAILED"
         job.stage = FAILED_STAGE
         job.error = "训练计划已删除"
@@ -290,6 +319,8 @@ async def process_next_job(session: AsyncSession | None = None) -> dict | None:
             progress=_progress_reporter(session, job),
         )
     except Exception as exc:  # noqa: BLE001 - 任务失败只落库，不打断 worker 循环
+        await _own_lease(session, job)
+        job.lease_id = None
         job.status = "FAILED"
         job.stage = FAILED_STAGE
         # AppError 是 dataclass，str() 出来是元组样式，取 detail 才是给用户看的一句话
@@ -298,6 +329,8 @@ async def process_next_job(session: AsyncSession | None = None) -> dict | None:
         await session.commit()
         logger.warning("lesson_video.job_failed job=%s error_type=%s", job.id, type(exc).__name__)
         return _job_state(job)
+    await _own_lease(session, job)
+    job.lease_id = None
     job.status = "DONE"
     job.progress = 100
     job.stage = DONE_STAGE
@@ -368,6 +401,7 @@ async def create_lesson_video(
             raise AppError(503, "LESSON_VIDEO_EMPTY", "课程视频未生成成功，请稍后重试")
         found = _describe(key, actual_engine)
 
+    await report(RENDER_STAGE, 95)
     # 渲染期间可能更新了学习进度；重新读取后只追加视频信息。
     await session.refresh(plan, attribute_names=["tasks"])
     tasks = copy.deepcopy(plan.tasks or [])

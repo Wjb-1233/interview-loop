@@ -2,7 +2,9 @@ import csv
 from io import StringIO
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.schemas import ApiModel
@@ -33,7 +35,6 @@ from app.features.training.service import (
     get_training_session,
     list_training_sessions,
     stream_reply,
-    complete_reply,
     rewrite_flagged_message,
     set_job_description,
     clear_job_description,
@@ -260,10 +261,12 @@ async def send_message(
 
 @router.post("/{session_id}/messages/complete")
 async def send_message_complete(
-    session_id: str, body: SendMessageRequest, user: CurrentUser
+    session_id: str, body: SendMessageRequest, user: CurrentUser,
+    idempotency_key: Annotated[UUID | None, Header()] = None,
 ) -> dict:
-    await limit_model_user(user.id)
-    result = await complete_reply(session_id, user.id, body.content, body.finish_after_reply)
+    from app.features.training.receipts import submit
+
+    result = await submit(session_id, user.id, body, str(idempotency_key) if idempotency_key else None)
     return ok(result.model_dump(by_alias=True))
 
 

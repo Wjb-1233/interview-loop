@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     llm_healthcheck_timeout_seconds: float = Field(default=15.0, ge=1.0, le=15.0)
     llm_healthcheck_ttl_seconds: int = Field(default=300, ge=30, le=3600)
     llm_json_mode: bool = True
+    llm_max_concurrency: int = Field(default=12, ge=1, le=100)
+    llm_queue_timeout_seconds: float = Field(default=5, gt=0, le=60)
+    llm_failure_threshold: int = Field(default=5, ge=1, le=100)
+    llm_cooldown_seconds: float = Field(default=30, ge=1, le=600)
     lesson_video_dir: str = "static/lessons"
     recording_dir: str = "static/recordings"
     tts_dir: str = "static/tts"

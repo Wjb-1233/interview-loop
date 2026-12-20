@@ -321,3 +321,26 @@ def test_two_workers_can_only_claim_one_pending_job_once(queue):
     winners = asyncio.run(compete())
     assert winners.count(job_id) == 1
     assert winners.count(None) == 1
+
+
+def test_lost_lease_cannot_publish_stale_progress(queue):
+    client, plan_id = queue
+    drop_other_jobs(plan_id)
+    client.post(VIDEO_URL.format(plan_id=plan_id), json={})
+
+    async def compete():
+        from sqlalchemy import update
+        from app.core.errors import AppError
+
+        async with session_factory() as first:
+            job, _ = await lesson_videos._claim_next_job(first)
+            async with session_factory() as second:
+                await second.execute(update(LessonVideoJob).where(
+                    LessonVideoJob.id == job.id
+                ).values(lease_id="replacement", progress=10))
+                await second.commit()
+            with pytest.raises(AppError, match="RENDER_LEASE_LOST"):
+                await lesson_videos._progress_reporter(first, job)("渲染", 75)
+
+    asyncio.run(compete())
+    assert latest_job(plan_id).progress == 10
