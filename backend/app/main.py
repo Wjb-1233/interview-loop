@@ -102,7 +102,14 @@ async def warmup_models() -> None:
         logger.warning("models.warmup_failed error_type=%s", type(exc).__name__)
 
 
+@asynccontextmanager
 async def lifespan(_: FastAPI):
+    async with llm_gateway.connection_pool(), _application_services():
+        yield
+
+
+@asynccontextmanager
+async def _application_services():
     if settings.environment == "production":
         await assert_database_is_current()
     elif settings.auto_create_schema:
@@ -132,15 +139,17 @@ async def lifespan(_: FastAPI):
         import asyncio as _asyncio
 
         lesson_video_task = _asyncio.create_task(_lesson_video_worker())
-    yield
-    if warmup_task is not None:
-        warmup_task.cancel()
-    if janitor_task is not None:
-        janitor_task.cancel()
-    if lesson_video_task is not None:
-        lesson_video_task.cancel()
-    await rate_limiter.close()
-    await engine.dispose()
+    try:
+        yield
+    finally:
+        import asyncio
+
+        tasks = [task for task in (warmup_task, janitor_task, lesson_video_task) if task]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await rate_limiter.close()
+        await engine.dispose()
 
 
 MEDIA_ROOT = settings.lesson_video_dir_path

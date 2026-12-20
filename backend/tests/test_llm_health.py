@@ -86,3 +86,27 @@ async def test_stream_usage_handles_empty_choices_and_missing_usage(monkeypatch,
     assert [text async for text in gateway.stream_text('system', [])] == ['你好']
     assert ('llm_usage', 'reported' if reported else 'unreported') in events
     assert any(event[0] == 'llm_tokens' for event in events) is reported
+
+
+@pytest.mark.asyncio
+async def test_gateway_reuses_one_client_and_closes_it_on_shutdown(monkeypatch):
+    def respond(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    gateway = LlmGateway(llm_settings(), httpx.MockTransport(respond))
+    created = []
+    create = gateway._new_client
+
+    def traced_client():
+        created.append(create())
+        return created[-1]
+
+    monkeypatch.setattr(gateway, "_new_client", traced_client)
+    async with gateway.connection_pool():
+        assert await gateway.health_status() == "ok"
+        assert await gateway.complete_json("system", "user") == {}
+        assert len(created) == 1
+        assert not created[0].is_closed
+    assert created[0].is_closed
+    assert await gateway.complete_json("system", "user") == {}
+    assert len(created) == 2 and created[1].is_closed

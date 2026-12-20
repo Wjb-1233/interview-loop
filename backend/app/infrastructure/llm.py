@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from time import monotonic
 from typing import Any
 
@@ -46,9 +47,44 @@ class LlmGateway:
     ) -> None:
         self.config = config
         self._transport = transport
+        self._pool: httpx.AsyncClient | None = None
         self._health_lock = asyncio.Lock()
         self._health_status = "unconfigured" if not self.configured else "unknown"
         self._health_checked_at = 0.0
+
+    def _new_client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=self.config.llm_base_url.rstrip("/"),
+            headers={"Authorization": f"Bearer {self.config.llm_api_key}"},
+            timeout=httpx.Timeout(
+                self.config.llm_timeout_seconds,
+                connect=min(self.config.llm_connect_timeout_seconds, self.config.llm_timeout_seconds),
+            ),
+            transport=self._transport,
+            trust_env=False,
+        )
+
+    @asynccontextmanager
+    async def connection_pool(self) -> AsyncIterator[None]:
+        """Own one connection pool for the ASGI application's lifetime."""
+        if not self.config.llm_api_key:
+            yield
+            return
+        async with self._new_client() as client:
+            self._pool = client
+            try:
+                yield
+            finally:
+                self._pool = None
+
+    @asynccontextmanager
+    async def _client(self) -> AsyncIterator[httpx.AsyncClient]:
+        if self._pool is not None:
+            yield self._pool
+        else:
+            # CLI tools and isolated tests run outside the ASGI lifespan.
+            async with self._new_client() as client:
+                yield client
 
     @property
     def configured(self) -> bool:
@@ -93,14 +129,8 @@ class LlmGateway:
                     self.config.llm_healthcheck_timeout_seconds,
                     connect=min(self.config.llm_connect_timeout_seconds, self.config.llm_healthcheck_timeout_seconds),
                 )
-                async with httpx.AsyncClient(
-                    base_url=self.config.llm_base_url.rstrip("/"),
-                    headers={"Authorization": f"Bearer {self.config.llm_api_key}"},
-                    timeout=timeout,
-                    transport=self._transport,
-                    trust_env=False,
-                ) as client:
-                    response = await client.post("/chat/completions", json=payload)
+                async with self._client() as client:
+                    response = await client.post("/chat/completions", json=payload, timeout=timeout)
                     response.raise_for_status()
                 choices = response.json().get("choices")
                 status = "ok" if isinstance(choices, list) and choices else "invalid_response"
@@ -139,13 +169,7 @@ class LlmGateway:
             payload["response_format"] = {"type": "json_object"}
         async def request() -> httpx.Response:
             incr_event('llm_attempts', 'json')
-            async with httpx.AsyncClient(
-                base_url=self.config.llm_base_url.rstrip("/"),
-                headers={"Authorization": f"Bearer {self.config.llm_api_key}"},
-                timeout=self.config.llm_timeout_seconds,
-                transport=self._transport,
-                trust_env=False,  # 本机环境变量会干扰连接，直接忽略系统代理与证书设置
-            ) as client:
+            async with self._client() as client:
                 response = await client.post("/chat/completions", json=payload)
                 response.raise_for_status()
                 return response
@@ -173,17 +197,7 @@ class LlmGateway:
             "max_tokens": max_tokens,
             "stream": True,
         }
-        timeout = httpx.Timeout(
-            self.config.llm_timeout_seconds,
-            connect=min(self.config.llm_connect_timeout_seconds, self.config.llm_timeout_seconds),
-        )
-        async with httpx.AsyncClient(
-            base_url=self.config.llm_base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {self.config.llm_api_key}"},
-            timeout=timeout,
-            transport=self._transport,
-            trust_env=False,
-        ) as client:
+        async with self._client() as client:
             incr_event('llm_attempts', 'stream')
             usage = None
             async with client.stream("POST", "/chat/completions", json=payload) as response:
