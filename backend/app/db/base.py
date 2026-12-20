@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -11,7 +12,20 @@ class Base(DeclarativeBase):
     pass
 
 
-engine_options: dict[str, object] = {"pool_pre_ping": True}
+def database_connect_args(url: str) -> dict[str, bytes]:
+    """Pin the development MySQL server key for first login over loopback TCP."""
+    path = settings.mysql_server_public_key_file
+    if path is None or not url.startswith("mysql+asyncmy:"):
+        return {}
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[3] / path
+    return {"server_public_key": path.read_bytes()}
+
+
+engine_options: dict[str, object] = {
+    "pool_pre_ping": True,
+    "connect_args": database_connect_args(settings.database_url),
+}
 if not settings.database_url.startswith("sqlite"):
     engine_options.update(
         pool_size=settings.db_pool_size,

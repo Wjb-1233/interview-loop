@@ -17,6 +17,7 @@ __pycache__/
 .venv/
 .coverage
 /backend/.models/
+/backend/.mysql-public.pem
 /backend/.tmp-*
 /backend/static/recordings/
 /backend/static/lessons/

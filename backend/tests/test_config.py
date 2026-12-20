@@ -75,3 +75,12 @@ def test_test_suite_uses_disposable_database() -> None:
         assert settings.database_url.startswith("sqlite+aiosqlite:///")
         assert "career-coach-pytest-" in settings.database_url
 
+
+def test_pinned_mysql_key_is_only_loaded_for_asyncmy(tmp_path, monkeypatch):
+    from app.db.base import database_connect_args
+
+    key = tmp_path / "mysql-public.pem"
+    monkeypatch.setattr(settings, "mysql_server_public_key_file", key)
+    assert database_connect_args("sqlite+aiosqlite:///test.db") == {}
+    key.write_bytes(b"test public key")
+    assert database_connect_args("mysql+asyncmy://local/db") == {"server_public_key": key.read_bytes()}

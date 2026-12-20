@@ -14,8 +14,9 @@ services:
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql_data:/var/lib/mysql
+      - mysql_socket:/var/run/mysqld
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -44,7 +45,7 @@ services:
     environment: &backend-environment
       ENVIRONMENT: production
       EMBEDDED_LESSON_WORKER: "false"
-      DATABASE_URL: mysql+asyncmy://${MYSQL_USER:-career}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-career_coach}?charset=utf8mb4
+      DATABASE_URL: mysql+asyncmy://${MYSQL_USER:-career}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-career_coach}?charset=utf8mb4&unix_socket=/var/run/mysqld/mysqld.sock
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       REDIS_ENABLED: "true"
       AUTO_CREATE_SCHEMA: "false"
@@ -60,6 +61,7 @@ services:
         condition: service_healthy
     volumes:
       - recordings:/app/static/recordings
+      - mysql_socket:/var/run/mysqld:ro
       - lessons:/app/static/lessons
       - tts:/app/static/tts
       - models:/app/.models
@@ -85,6 +87,7 @@ services:
       backend:
         condition: service_healthy
     volumes:
+      - mysql_socket:/var/run/mysqld:ro
       - lessons:/app/static/lessons
       - tts:/app/static/tts
       - models:/app/.models
@@ -109,6 +112,7 @@ services:
 
 volumes:
   mysql_data:
+  mysql_socket:
   redis_data:
   recordings:
   lessons:

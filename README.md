@@ -46,7 +46,10 @@ docker compose -f docker-compose.demo.yml up --build --wait
 ~~~powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d --wait
+docker compose cp mysql:/var/lib/mysql/public_key.pem backend/.mysql-public.pem
 ~~~
+
+新建 MySQL 数据卷后需重新复制公钥。已有开发环境请对照模板补充 `MYSQL_SERVER_PUBLIC_KEY_FILE=backend/.mysql-public.pem`。
 
 开发环境可以使用本地模板体验文字面试。要启用模型追问和评分，请在 `.env` 中设置 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。实时语音需要配置语音引擎，视频面试还需要 `SIMLI_API_KEY`。详见[环境变量模板](.env.example)。
 
@@ -94,7 +97,7 @@ npm run build
 
 ## 生产部署
 
-API 和微课渲染进程共用后端镜像。生产环境由独立的 `lesson-worker` 从 MySQL 领取任务，渲染结果存入共享卷。开发环境默认在 API 进程内处理同一队列。
+同机部署时，API 和微课渲染进程共用后端镜像，通过共享的 Unix 套接字连接 MySQL。生产环境由独立的 `lesson-worker` 从 MySQL 领取任务，渲染结果存入共享卷。开发环境默认在 API 进程内处理同一队列。
 
 在部署主机上根据[生产环境模板](.env.production.example) 创建 `.env`，填写域名、数据库和 Redis 密码、签名密钥及模型配置。配置好 HTTPS 反向代理后，使用[生产编排文件](docker-compose.prod.yml) 启动服务。
 

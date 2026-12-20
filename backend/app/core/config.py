@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     database_url: str = "sqlite+aiosqlite:///./career_coach.db"
+    mysql_server_public_key_file: Path | None = None
     auto_create_schema: bool = True
     db_pool_size: int = Field(default=10, ge=1, le=50)
     db_max_overflow: int = Field(default=20, ge=0, le=100)

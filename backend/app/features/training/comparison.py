@@ -13,7 +13,7 @@ from app.db.models import Evaluation, Message, TrainingSession
 from app.features.training.answer_turns import answer_turns
 
 SIMILARITY = 0.55
-PUNCT = re.compile(r"[\s，。！？、；：""''（）()《》〈〉…—·.!?;:'\"()\[\]{}-]")
+PUNCT = re.compile(r"""[\s，。！？、；：'"（）()《》〈〉…—·.!?;:\[\]{}-]""")
 
 
 def _normalize(text: str) -> str:
