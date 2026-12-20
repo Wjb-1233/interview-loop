@@ -89,13 +89,42 @@ def parser():
         if name == 'analyze-study':
             command.add_argument('--blind', type=Path)
         command.add_argument('--out', type=Path, required=True)
+    compare = commands.add_parser("compare-models")
+    compare.add_argument("--pack", type=Path, required=True)
+    compare.add_argument("--baseline", type=Path, required=True)
+    compare.add_argument("--candidate", type=Path, required=True)
+    compare.add_argument("--split", choices=["development", "holdout"], default="development")
+    compare.add_argument("--out", type=Path, required=True)
     return root
+
+
+def compare_models(pack: Path, split: str, baseline: Path, candidate: Path) -> dict:
+    """Only compare complete independent labels for the same cases and scoring standard."""
+    runs = [analyze_calibration(pack, split, path) for path in (baseline, candidate)]
+    if any(not run["modelComparison"] for run in runs):
+        raise ValueError("需要两份完整人工标注和两组同版本模型评分")
+    old, new = [run["modelComparison"] for run in runs]
+    return {
+        "split": split, "cases": runs[0]["answerCases"],
+        "baseline": old, "candidate": new,
+        "maeChange": {
+            dimension: {
+                rater: round(new[dimension][rater]["mae"] - old[dimension][rater]["mae"], 3)
+                for rater in old[dimension]
+            } for dimension in old
+        },
+    }
 
 
 def main():
     args = parser().parse_args()
     try:
-        if args.command == 'prepare-calibration':
+        if args.command == "compare-models":
+            result = compare_models(args.pack, args.split, args.baseline, args.candidate)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("x", encoding="utf-8") as output:
+                json.dump(result, output, ensure_ascii=False, indent=2)
+        elif args.command == 'prepare-calibration':
             result = prepare_calibration(args.out)
         elif args.command == 'prepare-study':
             result = prepare_study(args.out, args.slots)

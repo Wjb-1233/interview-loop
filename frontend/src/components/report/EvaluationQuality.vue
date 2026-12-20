@@ -23,8 +23,14 @@ const missing = computed(() => (props.evaluation.missingEvidenceDimensions ?? []
     <button v-if="pending || insufficient || review" type="button" class="button secondary" :disabled="rescoring" @click="$emit('rescore')">{{ rescoring ? '重新评分中…' : pending ? '按修正后的回答重新评分' : review ? '重新核对评分' : '补充评分依据' }}</button>
   </section>
   <section v-if="unstable && evaluation.stability" class="quality-notice panel" role="status">
+    <template v-if="evaluation.stability.samples < 2">
+      <strong>只有一次有效评分，暂时无法判断稳定性</strong>
+      <p>本次分数仅供参考，不计入成长统计。至少需要两次有效评分才能比较分差。</p>
+    </template>
+    <template v-else>
     <strong>多次评分差异较大，建议重新评分</strong>
     <p>同一份回答经过 {{ evaluation.stability.samples }} 次有效评分，{{ divergent || '部分维度' }}的最大分差为 {{ evaluation.stability.maxSpread }} 分（满分 5 分）。本次分数仅供参考，不计入成长统计。</p>
+    </template>
     <button type="button" class="button secondary" :disabled="rescoring" @click="$emit('rescore')">
       {{ rescoring ? '重新评分中…' : '重新评分' }}
     </button>

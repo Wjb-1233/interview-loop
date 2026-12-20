@@ -152,3 +152,41 @@ def test_study_rejects_unconsented_or_unpaired_sessions(tmp_path, fault):
     write_csv(pack / 'participants.csv', people)
     with pytest.raises(ValueError):
         analyze_study(pack)
+
+
+def test_compare_models_requires_both_raters_and_one_standard(tmp_path):
+    from scripts.research import compare_models
+
+    pack = tmp_path / "calibration"
+    prepare_calibration(pack)
+    key = read_csv(pack / "private/key.csv")
+    old, new = pack / "old.csv", pack / "new.csv"
+    for path, score in [(old, 2), (new, 3)]:
+        write_csv(path, [dict(row, model_score=score) for row in key])
+    with pytest.raises(ValueError):
+        compare_models(pack, "development", old, new)
+    (pack / "raters.json").write_text(json.dumps({"raterA": "mock-a", "raterB": "mock-b"}))
+    for suffix in ("a", "b"):
+        path = pack / f"rater_{suffix}.csv"
+        write_csv(path, [dict(row, human_score=3) for row in read_csv(path)])
+    result = compare_models(pack, "development", old, new)
+    assert result["cases"] == 24
+    assert result["maeChange"]["内容与逻辑"]["vsRaterA"] == -1
+
+
+def test_development_set_rejects_fabricated_or_wrong_turn_evidence():
+    from app.db.models import Message
+    from app.features.evaluations.scoring import validated_evidence
+    from app.features.training.question_catalog import QUESTIONS
+
+    for case in QUESTIONS:
+        if case["split"] != "development":
+            continue
+        for answer in case["answers"].values():
+            messages = [Message(id="q", speaker="AI", round_no=0, content=case["question"]),
+                        Message(id="a", speaker="USER", round_no=1, content=answer)]
+            draft = dict(dimension="logic", roundNo=1, quote=answer[:18],
+                         reason="逐字原话匹配", nextAction="核对验证方法")
+            assert len(validated_evidence([draft], messages, None)) == 1
+            assert not validated_evidence([dict(draft, roundNo=2)], messages, None)
+            assert not validated_evidence([dict(draft, quote="凭空添加的测试业绩")], messages, None)

@@ -119,3 +119,23 @@ def test_spread_blocks_growth_until_stable_rescore(client, monkeypatch):
     assert updated["eligibleForGrowth"]
     assert updated["revisionHistory"][0]["qualityStatus"] == "UNSTABLE"
     assert client.get("/api/v1/dashboard", headers=headers).json()["data"]["formalEvaluationCount"] == 1
+
+
+def test_one_successful_sample_is_not_consensus(client, monkeypatch):
+    headers = register(client)
+    sid = create(client, headers)
+    for _ in range(2):
+        answer(client, headers, sid, "我用不同并发度测试订单接口，比较延迟并记录错误率。")
+    outcomes = iter([True, False, False])
+
+    async def partial(system, prompt, **kwargs):
+        if not next(outcomes):
+            raise TimeoutError
+        return await model_response(system, prompt, **kwargs)
+
+    monkeypatch.setattr(llm_gateway, "complete_json", partial)
+    report = client.post(f"/api/v1/training-sessions/{sid}/finish?create_plan=false", headers=headers).json()["data"]
+    assert report["stability"]["failures"] == 2
+    assert report["stability"]["maxSpread"] is None
+    assert report["qualityStatus"] == "UNSTABLE" and not report["eligibleForGrowth"]
+    assert client.get("/api/v1/dashboard", headers=headers).json()["data"]["formalEvaluationCount"] == 0

@@ -190,3 +190,28 @@ def test_admin_rubric_roundtrip_and_attempt_snapshot_survive_later_edits(client)
     assert client.patch(f"/api/v1/admin/scenes/{scene['id']}", headers=headers, json=payload).status_code == 200
     frozen = client.get(f"/api/v1/training-sessions/{created['id']}", headers=student).json()['data']['assessmentContext']
     assert frozen['criteria'][0]['points'] == ['业务约束', '并发验证']
+
+
+def test_fact_memory_excludes_controls_stale_and_invented_quotes():
+    from types import SimpleNamespace
+    from app.features.training.evidence import fact_memory
+
+    history = [SimpleNamespace(id="a", speaker="USER", round_no=1, content="响应时间下降了三成。"),
+               SimpleNamespace(id="b", speaker="USER", round_no=2, content="请再说一次", kind="CONTROL")]
+    trace = {"roundNo": 1, "answerMessageId": "a", "observations": [
+        {"quote": "响应时间下降了三成", "point": "验证方法"}, {"quote": "下降九成", "point": "验证方法"}]}
+    assert fact_memory(history, [trace, dict(trace, roundNo=2)]) == [
+        {"round": 1, "point": "验证方法", "quote": "响应时间下降了三成"}]
+    history[0].content = "更正原回答"
+    assert fact_memory(history, [trace]) == []
+
+
+def test_numbers_prioritize_measurement_and_skip_previous_probes():
+    from app.features.training.evidence import _probe_order
+    from app.features.training.rubrics import BACKEND_CRITERIA
+
+    active = BACKEND_CRITERIA[0]
+    options = _probe_order(active, active["points"], "从800ms降低到200ms", [])
+    assert options[0][0] == "验证方法"
+    prior = [{"nextQuestion": options[0][1]}]
+    assert options[0] not in _probe_order(active, active["points"], "降低30%", prior)

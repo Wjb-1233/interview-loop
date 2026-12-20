@@ -152,6 +152,7 @@ class LlmGateway:
         *,
         temperature: float = 0.2,
         max_tokens: int = 1600,
+        retry: bool = True,
     ) -> dict[str, Any]:
         if not self.configured:
             raise RuntimeError("LLM_API_KEY is not configured")
@@ -174,7 +175,7 @@ class LlmGateway:
                 response.raise_for_status()
                 return response
 
-        response = await _with_retry(request)
+        response = await _with_retry(request) if retry else await request()
         body = response.json()
         record_usage(body.get('usage'))
         content = body["choices"][0]["message"]["content"]

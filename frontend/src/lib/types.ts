@@ -197,7 +197,8 @@ export interface Evaluation {
   stability?: {
     samples: number
     failures?: number
-    maxSpread: number
+    reason?: 'INSUFFICIENT_SAMPLES'
+    maxSpread: number | null
     reliable: boolean
     spreads?: Record<string, number>
     stdDev?: Record<string, number>

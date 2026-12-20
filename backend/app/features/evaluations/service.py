@@ -103,8 +103,13 @@ async def _sample_payloads(user_id: str, system_prompt: str, user_prompt: str) -
 
 
 def _stability_report(payloads: list[EvaluationPayload], failures: int) -> dict | None:
-    if len(payloads) < 2:
+    if not payloads:
         return None
+    if len(payloads) == 1:
+        return {
+            "samples": 1, "failures": failures, "reliable": False,
+            "maxSpread": None, "reason": "INSUFFICIENT_SAMPLES",
+        }
     samples = {
         key: [getattr(item.scores, key) for item in payloads]
         for key in payloads[0].scores.model_dump()
