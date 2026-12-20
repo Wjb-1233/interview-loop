@@ -98,6 +98,7 @@ async function openRoom(page: Page, engine: Engine = 'pipeline', failRoomCamera 
     let data: unknown = []
     if (path.endsWith('/auth/refresh')) data = { accessToken: 'video-test', user: { id: 'test', displayName: '视频验收', role: 'STUDENT' } }
     else if (path.endsWith('/scenes')) data = [{ id: 'video-scene', title: '项目经历面试', roleName: '面试官', category: '求职面试', openingLine: '请介绍你的项目职责。' }]
+    else if (path.endsWith('/training-sessions/video-session')) data = { depth: 'STANDARD', conditionsEditable: true }
     else if (path.endsWith('/voice/status')) data = { enabled: true, engine, voice: 'test-voice' }
     else if (path.endsWith('/interview-context')) data = { instructions: '中文面试', openingLine: '请介绍你的项目职责。', minimumRounds: 2 }
     else if (path.endsWith('/voice/ws-ticket')) data = { ticket: 'test-ticket', expiresIn: 60 }

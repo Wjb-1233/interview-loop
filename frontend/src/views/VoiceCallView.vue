@@ -5,7 +5,8 @@ import { ArrowLeft } from 'lucide-vue-next'
 
 import LiveInterviewRoom from '@/components/training/LiveInterviewRoom.vue'
 import { useInterviewExit } from '@/composables/useInterviewExit'
-import { api, errorMessage } from '@/lib/api'
+import { useInterviewDepth } from '@/composables/useInterviewDepth'
+import { api } from '@/lib/api'
 import type { ApiEnvelope, Scene } from '@/lib/types'
 
 const route = useRoute()
@@ -18,31 +19,12 @@ const duration = shallowRef(Number(route.query.duration) || 10)
 const preparedSessionId = typeof route.query.sessionId === 'string' ? route.query.sessionId : ''
 const activeSessionId = shallowRef(preparedSessionId)
 const finishRequested = shallowRef(false)
-const initialDepth = (useRoute().query.depth as 'STANDARD' | 'THREE_LAYER' | 'PRESSURE') || 'STANDARD'
-const depth = shallowRef<'STANDARD' | 'THREE_LAYER' | 'PRESSURE'>(initialDepth)
+const { depth, depthBusy, depthDisabled, depthError, chooseDepth, loadDepth, loaded, pending } =
+  useInterviewDepth(preparedSessionId, route.query.depth)
 const engine = shallowRef<'doubao' | 'pipeline'>('doubao')
 const serviceError = shallowRef('')
-const depthError = shallowRef('')
-const depthSaving = shallowRef(false)
 useInterviewExit(() => activeSessionId.value, () => finishRequested.value, message => { serviceError.value = message })
 
-type Depth = 'STANDARD' | 'THREE_LAYER' | 'PRESSURE'
-async function chooseDepth(next: Depth): Promise<void> {
-  if (next === depth.value || depthSaving.value) return
-  const previous = depth.value
-  depth.value = next
-  depthError.value = ''
-  if (!preparedSessionId) return
-  depthSaving.value = true
-  try {
-    await api.patch(`/training-sessions/${preparedSessionId}/depth`, { depth: next })
-  } catch (reason) {
-    depth.value = previous
-    depthError.value = errorMessage(reason)
-  } finally {
-    depthSaving.value = false
-  }
-}
 onMounted(async () => {
   if (sceneId.value) {
     try {
@@ -105,15 +87,18 @@ async function onEnded(sessionId: string): Promise<void> {
         <div class="setup-block">
           <span class="block-label">追问强度</span>
           <div class="chip-group" role="group" aria-label="追问强度">
-            <button type="button" class="chip" :class="{ active: depth === 'STANDARD' }" @click="chooseDepth('STANDARD')">标准</button>
-            <button type="button" class="chip" :class="{ active: depth === 'THREE_LAYER' }" @click="chooseDepth('THREE_LAYER')">三层深挖</button>
-            <button type="button" class="chip" :class="{ active: depth === 'PRESSURE' }" @click="chooseDepth('PRESSURE')">压力面</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'STANDARD' }" :aria-pressed="depth === 'STANDARD'" @click="chooseDepth('STANDARD')">标准</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'THREE_LAYER' }" :aria-pressed="depth === 'THREE_LAYER'" @click="chooseDepth('THREE_LAYER')">三层深挖</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'PRESSURE' }" :aria-pressed="depth === 'PRESSURE'" @click="chooseDepth('PRESSURE')">压力面</button>
           </div>
-          <p v-if="depthError" class="hint depth-error">{{ depthError }}</p>
+          <p v-if="depthError" class="hint depth-error" role="status">
+            {{ depthError }}
+            <button v-if="!loaded && !pending" type="button" class="link" @click="loadDepth">重试</button>
+          </p>
         </div>
 
         <footer class="setup-actions">
-          <button class="button start" type="button" :disabled="Boolean(serviceError)" @click="started = true">
+          <button class="button start" type="button" :disabled="Boolean(serviceError) || depthBusy" @click="started = true">
             <span class="dot" aria-hidden="true" />
             开始面试
           </button>

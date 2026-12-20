@@ -117,7 +117,13 @@ test('未开始的语音准备会话不进入训练记录，可从准备结果�
   await expect(page.getByRole('button', { name: '继续训练 →', exact: true })).toHaveCount(0)
   await page.goto(`/voice?sceneId=scene-interview-03&sessionId=${current.id}`)
   await expect(page).toHaveURL(new RegExp(`/voice\\?.*sessionId=${current.id}`))
-  await expect(page.getByRole('button', { name: '三层深挖', exact: true })).toBeDisabled()
+  const selected = page.getByRole('button', { name: '三层深挖', exact: true })
+  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected).toBeEnabled()
+  await page.getByRole('button', { name: '压力面', exact: true }).click()
+  await expect(page.getByRole('button', { name: '压力面', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const stored = await page.request.get('/api/v1/training-sessions/' + current.id, { headers })
+  expect((await stored.json()).data.depth).toBe('PRESSURE')
 })
 
 test('删除原训练后计划不会误用另一场评分报告', async ({ page }) => {

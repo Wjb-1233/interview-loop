@@ -6,7 +6,8 @@ import { ArrowLeft, Camera, Mic, Volume2 } from 'lucide-vue-next'
 import PermissionDialog from '@/components/media/PermissionDialog.vue'
 import LiveInterviewRoom from '@/components/training/LiveInterviewRoom.vue'
 import { useInterviewExit } from '@/composables/useInterviewExit'
-import { api, errorMessage } from '@/lib/api'
+import { useInterviewDepth } from '@/composables/useInterviewDepth'
+import { api } from '@/lib/api'
 import type { ApiEnvelope, Scene } from '@/lib/types'
 
 const route = useRoute()
@@ -22,29 +23,12 @@ const preparedSessionId = typeof route.query.sessionId === 'string' ? route.quer
 const activeSessionId = shallowRef(preparedSessionId)
 const finishRequested = shallowRef(false)
 const transferring = shallowRef(false)
-const initialDepth = (useRoute().query.depth as 'STANDARD' | 'THREE_LAYER' | 'PRESSURE') || 'STANDARD'
+const { depth, depthBusy, depthDisabled, depthError, chooseDepth, loadDepth, loaded, pending } =
+  useInterviewDepth(preparedSessionId, route.query.depth)
 const engine = shallowRef<'doubao' | 'pipeline'>('doubao')
-const depth = shallowRef<'STANDARD' | 'THREE_LAYER' | 'PRESSURE'>(initialDepth)
 const error = shallowRef('')
-const depthError = shallowRef('')
-const depthSaving = shallowRef(false)
 useInterviewExit(() => activeSessionId.value, () => finishRequested.value || transferring.value, message => { error.value = message })
-async function chooseDepth(next: 'STANDARD' | 'THREE_LAYER' | 'PRESSURE'): Promise<void> {
-  if (next === depth.value || depthSaving.value) return
-  const previous = depth.value
-  depth.value = next
-  depthError.value = ''
-  if (!preparedSessionId) return
-  depthSaving.value = true
-  try {
-    await api.patch(`/training-sessions/${preparedSessionId}/depth`, { depth: next })
-  } catch (reason) {
-    depth.value = previous
-    depthError.value = errorMessage(reason)
-  } finally {
-    depthSaving.value = false
-  }
-}
+
 // 权限/设备问题要能指出具体原因，才谈得上“可执行的处理”
 const deviceIssue = shallowRef<'' | 'permission' | 'device' | 'busy' | 'insecure' | 'unsupported'>('')
 const preview = ref<HTMLVideoElement | null>(null)
@@ -326,8 +310,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => { disposed = true; attemptNo++; endWaiting(); closeCamera() })
 
-// 防止未使用变量告警
-void errorMessage
 </script>
 
 <template>
@@ -407,16 +389,19 @@ void errorMessage
         <div class="setup-block">
           <span class="block-label">追问强度</span>
           <div class="chip-group" role="group" aria-label="追问强度">
-            <button type="button" class="chip" :class="{ active: depth === 'STANDARD' }" @click="chooseDepth('STANDARD')">标准</button>
-            <button type="button" class="chip" :class="{ active: depth === 'THREE_LAYER' }" @click="chooseDepth('THREE_LAYER')">三层深挖</button>
-            <button type="button" class="chip" :class="{ active: depth === 'PRESSURE' }" @click="chooseDepth('PRESSURE')">压力面</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'STANDARD' }" :aria-pressed="depth === 'STANDARD'" @click="chooseDepth('STANDARD')">标准</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'THREE_LAYER' }" :aria-pressed="depth === 'THREE_LAYER'" @click="chooseDepth('THREE_LAYER')">三层深挖</button>
+            <button type="button" class="chip" :disabled="depthDisabled" :class="{ active: depth === 'PRESSURE' }" :aria-pressed="depth === 'PRESSURE'" @click="chooseDepth('PRESSURE')">压力面</button>
           </div>
-          <p v-if="depthError" class="hint depth-error">{{ depthError }}</p>
+          <p v-if="depthError" class="hint depth-error" role="status">
+            {{ depthError }}
+            <button v-if="!loaded && !pending" type="button" class="link" @click="loadDepth">重试</button>
+          </p>
         </div>
 
 
         <footer class="setup-actions">
-          <button class="button start" type="button" :disabled="!ready" @click="start">
+          <button class="button start" type="button" :disabled="!ready || depthBusy" @click="start">
             <span class="dot" aria-hidden="true" />
             开始面试
           </button>
