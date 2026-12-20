@@ -150,7 +150,7 @@ async def limit_model_user(user_id: str) -> None:
 
     await rate_limiter.check(f"model:{user_id}", 30, 60)
 
-    if await _daily_calls(user_id) >= settings.model_daily_quota:
+    if not await _record_usage(user_id):
         metrics.incr_event("model_quota", "rejected")
         raise AppError(
             429,
@@ -158,7 +158,6 @@ async def limit_model_user(user_id: str) -> None:
             f"今天的模型调用额度（{settings.model_daily_quota} 次）已用完，明天再来或联系管理员",
         )
 
-    await _record_usage(user_id)
     metrics.incr_event("model_quota", "allowed")
 
 
@@ -168,42 +167,34 @@ def _today() -> str:
     return datetime.now(timezone.utc).date().isoformat()
 
 
-async def _daily_calls(user_id: str) -> int:
-    from sqlalchemy import select
-
-    from app.db.base import session_factory
-    from app.db.models import ModelUsageDaily
-
-    async with session_factory() as session:
-        row = await session.get(ModelUsageDaily, {"user_id": user_id, "day": _today()})
-        return int(row.calls) if row else 0
-
-
-async def _record_usage(user_id: str) -> None:
+async def _record_usage(user_id: str) -> bool:
+    """Create today's counter if needed, then reserve one call atomically."""
     from sqlalchemy import update
-    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.dialects.mysql import insert as mysql_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
     from app.db.base import session_factory
     from app.db.models import ModelUsageDaily, now
 
     day = _today()
-    async with session_factory() as session:
-        row = await session.get(ModelUsageDaily, {"user_id": user_id, "day": day})
-        if row is None:
-            session.add(ModelUsageDaily(user_id=user_id, day=day, calls=1))
+    counter = {"user_id": user_id, "day": day, "calls": 0}
+    async with session_factory() as session, session.begin():
+        if session.get_bind().dialect.name == "mysql":
+            insert = mysql_insert(ModelUsageDaily).values(**counter)
+            await session.execute(insert.on_duplicate_key_update(calls=ModelUsageDaily.calls))
         else:
-            row.calls = int(row.calls) + 1
-        try:
-            await session.commit()
-        except IntegrityError:
-            # 同一用户并发请求会同时插入，退化为原子 UPDATE
-            await session.rollback()
-            await session.execute(
-                update(ModelUsageDaily)
-                .where(ModelUsageDaily.user_id == user_id, ModelUsageDaily.day == day)
-                .values(calls=ModelUsageDaily.calls + 1, updated_at=now())
+            insert = sqlite_insert(ModelUsageDaily).values(**counter)
+            await session.execute(insert.on_conflict_do_nothing(index_elements=["user_id", "day"]))
+        result = await session.execute(
+            update(ModelUsageDaily)
+            .where(
+                ModelUsageDaily.user_id == user_id,
+                ModelUsageDaily.day == day,
+                ModelUsageDaily.calls < settings.model_daily_quota,
             )
-            await session.commit()
+            .values(calls=ModelUsageDaily.calls + 1, updated_at=now())
+        )
+        return result.rowcount == 1
 
 
 async def limit_client_error(request: Request) -> None:

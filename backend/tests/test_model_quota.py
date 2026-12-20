@@ -133,7 +133,7 @@ async def test_concurrent_usage_recording_is_atomic(factory, monkeypatch) -> Non
 
     async with factory() as session:
         rows = (await session.scalars(select(ModelUsageDaily))).all()
-        assert sum(row.calls for row in rows) >= 1
+        assert sum(row.calls for row in rows) == 6
         before = sum(row.calls for row in rows)
 
     await rate_limit._record_usage(user_id)
@@ -141,3 +141,9 @@ async def test_concurrent_usage_recording_is_atomic(factory, monkeypatch) -> Non
     async with factory() as session:
         rows = (await session.scalars(select(ModelUsageDaily))).all()
         assert sum(row.calls for row in rows) == before + 1
+
+    monkeypatch.setattr(rate_limit.settings, "model_daily_quota", 9)
+    reservations = await asyncio.gather(*(rate_limit._record_usage(user_id) for _ in range(8)))
+    assert reservations.count(True) == 2
+    async with factory() as session:
+        assert await session.scalar(select(ModelUsageDaily.calls)) == 9
