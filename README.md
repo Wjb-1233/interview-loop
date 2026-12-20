@@ -2,6 +2,8 @@
 
 言阶是一套支持文字、语音和视频的 AI 模拟面试系统。面试官结合岗位、简历和回答进行追问。训练报告将评分依据定位到具体轮次和原话，用户可以改写回答、学习微课，再按相同条件复测。
 
+[![CI](https://github.com/Wjb-1233/interview-loop/actions/workflows/ci.yml/badge.svg)](https://github.com/Wjb-1233/interview-loop/actions/workflows/ci.yml)
+
 ## 一键体验文字面试
 
 安装 Docker Compose 后，在仓库根目录运行下方命令。首次构建需要下载镜像及音视频依赖。
@@ -13,6 +15,14 @@ docker compose -f docker-compose.demo.yml up --build --wait
 打开 [本地演示](http://127.0.0.1:18080)，注册账号，选择「后端开发技术面试」，回答两轮后结束并查看报告。
 
 演示环境只监听本机，使用独立的 SQLite 数据库和本地模板，无需外部密钥。规则评分仅供体验，不计入正式成长趋势。运行 `docker compose -f docker-compose.demo.yml down` 会移除演示容器和其中的数据。
+
+## 一次面试如何生成可追溯的报告
+
+1. **选择追问**。文字面试通过 [LangGraph](backend/app/features/training/graph.py) 判断是否收尾。开启自适应模式后，系统会为未覆盖的必问题预留作答轮次，有余量时再根据[回答证据](backend/app/features/training/evidence.py)追问。
+2. **校验评分**。系统检查引用是否逐字来自对应轮次的用户回答。默认请求三次独立评分，按维度取中位数，并记录分差和标准差。若同一维度最高与最低相差超过 1 分（满分 5 分），报告会提示重评。
+3. **决定是否计入成长**。[报告与看板](backend/app/features/evaluations/quality.py) 都会排除降级、待重评、评分分歧过大、证据不足等记录。重评保留历史版本。同条件比较还会检查场景、面试方式、追问强度、岗位描述、简历和评分标准版本。
+
+多次评分的一致程度只反映模型输出的稳定性。仓库提供了[人工盲评与校准脚本](backend/scripts/research.py)，尚未给出真人评分一致性结论。
 
 ## 项目结构
 
@@ -76,7 +86,15 @@ Set-Location ..\frontend
 npm run build
 ~~~
 
+### 性能与可观测性
+
+[CI](.github/workflows/ci.yml) 使用 SQLite 和本地模拟模型，在同一测试账号下并发创建 10 场文字面试。每场提交一次回答，检查流式响应、降级标记与临时会话清理。首个 Token 的 P95 目标为 3 秒。结果见 GitHub Actions 运行摘要，仅用于发现应用性能回退。
+
+后端 `/metrics` 提供 Prometheus 指标。`app_events_total` 中的 `interview_turn` 按追问策略计数，`evaluation_quality` 按报告质量状态计数。模型调用量与用量统计见 `llm_attempts` 和 `llm_tokens`。
+
 ## 生产部署
+
+API 和微课渲染进程共用后端镜像。生产环境由独立的 `lesson-worker` 从 MySQL 领取任务，渲染结果存入共享卷。开发环境默认在 API 进程内处理同一队列。
 
 在部署主机上根据[生产环境模板](.env.production.example) 创建 `.env`，填写域名、数据库和 Redis 密码、签名密钥及模型配置。配置好 HTTPS 反向代理后，使用[生产编排文件](docker-compose.prod.yml) 启动服务。
 

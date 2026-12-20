@@ -87,6 +87,13 @@ jobs:
       - uses: actions/checkout@v6
       - name: 构建镜像并启动独立演示环境
         run: docker compose -f docker-compose.demo.yml up --build --wait --wait-timeout 180
+      - name: 用相同镜像验证 MySQL 迁移与独立渲染进程
+        run: |
+          sed 's|^LLM_BASE_URL=.*|LLM_BASE_URL=http://127.0.0.1:19090|' .env.production.example > .env
+          docker tag "$(docker compose -f docker-compose.demo.yml images -q backend)" interview-loop-backend:local
+          docker compose -f docker-compose.prod.yml up -d --wait mysql redis
+          docker compose -f docker-compose.prod.yml run --rm --no-deps backend alembic upgrade head
+          docker compose -f docker-compose.prod.yml run --rm --no-deps lesson-worker python -m app.lesson_worker --once
       - name: 经 Nginx 检查题库、训练与报告
         run: |
           python3 -m pip install httpx
@@ -94,7 +101,9 @@ jobs:
       - if: failure()
         run: docker compose -f docker-compose.demo.yml logs --tail 80
       - if: always()
-        run: docker compose -f docker-compose.demo.yml down
+        run: |
+          docker compose -f docker-compose.demo.yml down
+          if test -f .env; then docker compose -f docker-compose.prod.yml down; fi
 
   e2e:
     name: 浏览器端到端
@@ -156,6 +165,22 @@ jobs:
       - name: 安装 Playwright 浏览器
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+
+      - name: 流式面试负载检查（本地模拟模型）
+        working-directory: backend
+        env:
+          LOAD_TEST_EMAIL: student@example.com
+          LOAD_TEST_PASSWORD: Student123!
+        run: |
+          python scripts/load_test.py --users 10 --label CONTROLLED_STUB --collect-metrics --output reports/stream.json
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          with open("reports/stream.json") as file:
+              summary = json.load(file)["summary"]
+          print("### 文字面试流式响应 · SQLite 与本地模拟模型")
+          print(f'10 个并发请求共成功 {summary["successes"]} 个，降级 {summary["degradedResponses"]} 个。')
+          print(f'首个 Token 的 P95 延迟为 {summary["latencyMs"]["firstToken"]["p95"]} ms。')
+          PY
 
       - name: 启动前端
         working-directory: frontend
