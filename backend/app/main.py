@@ -230,7 +230,9 @@ async def request_id_middleware(request: Request, call_next):
 @app.get("/metrics", include_in_schema=False)
 async def prometheus_metrics() -> Response:
     """Prometheus 抓取端点；只暴露聚合指标，不含用户数据。"""
-    return Response(content=metrics.render(), media_type="text/plain; version=0.0.4; charset=utf-8")
+    from app.core.queue_metrics import queue_metrics
+
+    return Response(content=metrics.render() + await queue_metrics(), media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 app.add_exception_handler(AppError, app_error_handler)

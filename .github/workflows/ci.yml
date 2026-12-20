@@ -83,10 +83,25 @@ jobs:
     name: 演示环境启动与完整文字面试
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      GRAFANA_ADMIN_PASSWORD: isolated-ci-dashboard
     steps:
       - uses: actions/checkout@v6
       - name: 构建镜像并启动独立演示环境
         run: docker compose -f docker-compose.demo.yml up --build --wait --wait-timeout 180
+      - name: 检查 Grafana 看板与 Prometheus 采集
+        run: |
+          docker compose -f docker-compose.demo.yml -f docker-compose.monitor.yml up -d --no-deps prometheus grafana
+          base=http://127.0.0.1:13000/api
+          auth="admin:$GRAFANA_ADMIN_PASSWORD"
+          curl -fsS --retry 15 --retry-delay 2 --retry-all-errors -u "$auth" "$base/dashboards/uid/interview-loop" | jq -e '.dashboard.panels | length == 8'
+          for i in $(seq 1 25); do
+            if curl -fsS -u "$auth" "$base/datasources/proxy/uid/interview-prometheus/api/v1/query?query=lesson_queue_scrape_success" | jq -e '.data.result[0].value[1] == "1"'; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
       - name: 用相同镜像验证 MySQL 迁移与独立渲染进程
         run: |
           sed 's|^LLM_BASE_URL=.*|LLM_BASE_URL=http://127.0.0.1:19090|' .env.production.example > .env
@@ -99,10 +114,10 @@ jobs:
           python3 -m pip install httpx
           python3 scripts/smoke_test.py --base http://127.0.0.1:18080
       - if: failure()
-        run: docker compose -f docker-compose.demo.yml logs --tail 80
+        run: docker compose -f docker-compose.demo.yml -f docker-compose.monitor.yml logs --tail 80
       - if: always()
         run: |
-          docker compose -f docker-compose.demo.yml down
+          docker compose -f docker-compose.demo.yml -f docker-compose.monitor.yml down
           if test -f .env; then docker compose -f docker-compose.prod.yml down; fi
 
   e2e:

@@ -51,3 +51,13 @@ def test_business_event_counter() -> None:
     metrics.incr_event("evaluation", "degraded")
     body = metrics.render()
     assert 'app_events_total{event="evaluation",outcome="degraded"}' in body
+
+
+def test_metrics_include_latency_and_persistent_queue():
+    from app.core import metrics
+    metrics.observe_first_token(0.35)
+    with TestClient(app) as client:
+        body = client.get("/metrics").text
+        assert 'model_first_token_seconds_bucket{le="+Inf"}' in body
+        assert "lesson_queue_scrape_success 1" in body
+        assert 'lesson_video_jobs{status="PENDING"}' in body

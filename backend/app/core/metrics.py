@@ -47,6 +47,20 @@ def _escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
 
 
+_first_token = [0] * (len(BUCKETS) + 1)
+_first_token_sum = 0.0
+
+
+def observe_first_token(seconds: float) -> None:
+    global _first_token_sum
+    with _lock:
+        _first_token_sum += seconds
+        for index, threshold in enumerate(BUCKETS):
+            if seconds <= threshold:
+                _first_token[index] += 1
+        _first_token[-1] += 1
+
+
 def render() -> str:
     from app.core.config import settings
 
@@ -63,6 +77,14 @@ def render() -> str:
         errors = dict(_errors)
         events = dict(_events)
 
+        first_token = list(_first_token)
+        first_sum = _first_token_sum
+
+    lines.append("# TYPE model_first_token_seconds histogram")
+    for threshold, count in zip((*BUCKETS, "+Inf"), first_token):
+        lines.append(f'model_first_token_seconds_bucket{{le="{threshold}"}} {count}')
+    lines.append(f"model_first_token_seconds_sum {first_sum:.6f}")
+    lines.append(f"model_first_token_seconds_count {first_token[-1]}")
     lines.append("# HELP app_info 应用基本信息")
     lines.append("# TYPE app_info gauge")
     lines.append(

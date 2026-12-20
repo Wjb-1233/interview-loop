@@ -19,10 +19,16 @@ docker compose -f docker-compose.demo.yml up --build --wait
 ## 一次面试如何生成可追溯的报告
 
 1. **选择追问**。文字面试通过 [LangGraph](backend/app/features/training/graph.py) 判断是否收尾。开启自适应模式后，系统会为未覆盖的必问题预留作答轮次，有余量时再根据[回答证据](backend/app/features/training/evidence.py)追问。
-2. **校验评分**。系统检查引用是否逐字来自对应轮次的用户回答。默认请求三次独立评分，按维度取中位数，并记录分差和标准差。若同一维度最高与最低相差超过 1 分（满分 5 分），报告会提示重评。
+2. **校验评分**。系统检查引用是否逐字来自对应轮次的用户回答。默认请求三次独立评分，按维度取中位数，并记录分差和标准差。若仅成功采样一次，或同一维度最高与最低相差超过 1 分（满分 5 分），报告会提示重评。
 3. **决定是否计入成长**。[报告与看板](backend/app/features/evaluations/quality.py) 都会排除降级、待重评、评分分歧过大、证据不足等记录。重评保留历史版本。同条件比较还会检查场景、面试方式、追问强度、岗位描述、简历和评分标准版本。
 
 多次评分的一致程度只反映模型输出的稳定性。仓库提供了[人工盲评与校准脚本](backend/scripts/research.py)，尚未给出真人评分一致性结论。
+
+### 证据追问和技术参考
+
+带有岗位考察标准的自适应面试会从本场历史中重验原话、轮次和消息编号，最多为下一轮提供 16 条已核实的回答片段。遇到量化结果时，优先追问测试条件。报告可以从评分维度跳到对应原话，再定位整轮对话。
+
+Python 后端面试试点使用[本地资料库](backend/app/features/evaluations/references.py)，按已作答的问题和回答匹配事务隔离、缓存一致性、阻塞 I/O 和执行计划四个主题。匹配结果随报告展示来源和轮次。检索采用关键词匹配，每轮最多选一条，资料版本与面试一起保存。
 
 ## 项目结构
 
@@ -95,7 +101,32 @@ npm run build
 
 后端 `/metrics` 提供 Prometheus 指标。`app_events_total` 中的 `interview_turn` 按追问策略计数，`evaluation_quality` 按报告质量状态计数。模型调用量与用量统计见 `llm_attempts` 和 `llm_tokens`。
 
+### 评测复现
+
+从 `backend/` 运行以下命令，生成 24 份开发样本和 24 份留出样本。两位评审独立填写盲评表后，可比较同一套评分标准下的两组模型结果。未提交人工评分时不会生成一致性结论。
+
+~~~bash
+python -m scripts.research prepare-calibration --out reports/calibration
+python -m scripts.research analyze-calibration --pack reports/calibration --out reports/status.json
+# 得到两份完整的模型 CSV 和人工标注后
+python -m scripts.research compare-models --pack reports/calibration --baseline reports/a.csv --candidate reports/b.csv --out reports/compare.json
+~~~
+
+可选的 `python -m scripts.model_probe --live --out reports/live.json` 会向配置的模型发送最多 5 次可能计费的请求。只用合成数据，不自动重试。输出包含首个 Token 延迟、评分耗时、可核验维度数和同题分差。
+
+### 运行监控
+
+在本机设置 `GRAFANA_ADMIN_PASSWORD` 后，运行以下命令启动带监控的演示环境。打开 [Grafana 面试服务看板](http://127.0.0.1:13000/d/interview-loop)，使用 `admin` 和设置的密码登录。Prometheus 每 30 秒采集一次，速率和分位数需要多次采样。
+
+~~~bash
+docker compose -f docker-compose.demo.yml -f docker-compose.monitor.yml up --build --wait
+~~~
+
+生产部署可在生产编排文件后追加同一监控文件。调用指标来自 API 进程，队列状态来自数据库。模型并发和熔断阈值按进程生效，见[配置示例](.env.production.example)。
+
 ## 生产部署
+
+升级前请备份数据库并执行下方迁移，新增提交去重表、任务租约字段和队列索引。演示环境如需保留旧数据，也应先完成迁移。
 
 同机部署时，API 和微课渲染进程共用后端镜像，通过共享的 Unix 套接字连接 MySQL。生产环境由独立的 `lesson-worker` 从 MySQL 领取任务，渲染结果存入共享卷。开发环境默认在 API 进程内处理同一队列。
 

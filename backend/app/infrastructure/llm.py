@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings, settings
-from app.core.metrics import incr_event
+from app.core.metrics import incr_event, observe_first_token
 from app.infrastructure.model_guard import ModelGuard
 
 
@@ -201,6 +201,8 @@ class LlmGateway:
             "stream": True,
         }
         async with self._guard.request(), self._client() as client:
+            started = monotonic()
+            first = True
             incr_event('llm_attempts', 'stream')
             usage = None
             async with client.stream("POST", "/chat/completions", json=payload) as response:
@@ -218,6 +220,9 @@ class LlmGateway:
                     if choices:
                         text = (choices[0].get("delta") or {}).get("content")
                         if text:
+                            if first:
+                                observe_first_token(monotonic() - started)
+                                first = False
                             yield text
             record_usage(usage)
 
