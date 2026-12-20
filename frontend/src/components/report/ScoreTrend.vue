@@ -55,14 +55,19 @@ const gridLines = computed(() => [0, props.maximum / 2, props.maximum].map((valu
 const dateLabels = computed(() => {
   const list = coords.value
   if (!list.length) return []
-  const stride = Math.max(1, Math.ceil(list.length / 5))
+  const day = (value: string) => new Date(value).toDateString()
+  const sameDay = list.every(item => day(item.date) === day(list[0]!.date))
+  const capacity = Math.max(2, Math.min(6, Math.floor(width.value / 76)))
+  const stride = Math.max(1, Math.ceil((list.length - 1) / (capacity - 1)))
   return list
     .map((point, index) => ({ point, index }))
     .filter((item) => item.index % stride === 0 || item.index === list.length - 1)
     .map((item) => ({
       x: Math.min(width.value - PAD_RIGHT - 12, Math.max(PAD_LEFT + 4, item.point.x)),
       y: height.value - 9,
-      text: new Date(item.point.date).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }),
+      text: sameDay
+        ? new Date(item.point.date).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+        : new Date(item.point.date).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }),
     }))
 })
 

@@ -12,9 +12,10 @@ export interface InterviewAssessment {
     evidence: Array<{ roundNo: number; quote: string; answerMessageId: string }>
     reason: string; rubricVersion: string; reviewed: boolean; referenceUrl?: string | null
   }>
+  references?: Array<{ title: string; url: string; note: string; rounds: number[] }>
   evidenceTrace: Array<{
     roundNo: number; competency: string; question: string; nextQuestion: string; decisionReason: string
-    missingPoints: string[]; observations: Array<{ point: string; quote: string; level: string }>; degraded: boolean
+    memoryRounds?: number[]; missingPoints: string[]; observations: Array<{ point: string; quote: string; level: string }>; degraded: boolean
   }>
   transfer?: { result: 'INSUFFICIENT_SAMPLE' | 'AWAITING_REVIEW' | 'INDEPENDENT_APPLICATION' | 'NEEDS_PRACTICE'; answeredRounds: number; note: string; planId: string } | null
 }

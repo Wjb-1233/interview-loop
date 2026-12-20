@@ -59,6 +59,7 @@ def _transfer_result(transfer: dict, matrix: list, turns: list, conflicts: list)
 
 def assessment_snapshot(payload, training, turns, conflicts, model: str) -> dict:
     from app.features.evaluations.standards import standard_metadata
+    from app.features.evaluations.references import retrieve
     context = training.assessment_context or {}
     trace = context.get("evidenceTrace", [])
     by_round = {turn.round_no: turn for turn in turns}
@@ -73,4 +74,4 @@ def assessment_snapshot(payload, training, turns, conflicts, model: str) -> dict
             "rubricVersion": context.get("rubricVersion", "legacy"), "purpose": context.get("purpose", "PRACTICE"),
             "hintUses": int(context.get("hintUses", 0)), "professionalMatrix": matrix,
             "evidenceTrace": copy.deepcopy(trace), "consistencyConflicts": conflicts,
-            "transfer": transfer}
+            "transfer": transfer, "references": retrieve(context, turns)}

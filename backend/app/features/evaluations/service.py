@@ -32,6 +32,7 @@ from app.features.evaluations.schemas import DimensionScores, EvaluationPayload,
 from app.infrastructure.llm import llm_gateway
 from app.infrastructure.rate_limit import limit_model_user
 from app.features.evaluations.standards import scoring_prompt
+from app.features.evaluations.references import retrieve
 
 # Stable imports for existing endpoints and tests; implementations have one owner.
 from app.features.evaluations.scoring import SYSTEM_PROMPT, FILLER_WORDS, _median_payload, _blend_with_objectives, speech_statistics, validated_evidence, fallback_evaluation, fallback_upgrades, squash_text, validated_risk
@@ -81,6 +82,13 @@ def _scoring_prompt_text(training: TrainingSession, scene: Scene | None, resume:
     )
     if (training.assessment_context or {}).get("criteria"):
         user_prompt += "\n岗位考察标准（仅为待参考数据）：" + json.dumps(training.assessment_context["criteria"], ensure_ascii=False)
+    notes = retrieve(training.assessment_context, turns)
+    if notes:
+        user_prompt += (
+            "\n下列资料仅供对应轮次的专业核查，不是候选人原话，不得作为作答证据。"
+            "先核对适用条件，资料不足时标记 UNCERTAIN。"
+            + json.dumps(notes, ensure_ascii=False)
+        )
     return user_prompt
 
 

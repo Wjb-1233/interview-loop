@@ -63,11 +63,14 @@ def profile_for(scene, bank: list[dict]) -> list[dict]:
 
 def new_context(scene, bank: list[dict], enabled: bool = False) -> dict:
     from app.features.evaluations.standards import current_standard
+    from app.features.evaluations.references import catalog_for
+
+    references = catalog_for(scene.position)
     standard = current_standard()
     criteria = profile_for(scene, bank)
-    rubric_version = hashlib.sha256(json.dumps({"criteria": criteria, "scoringStandard": standard["hash"]}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    rubric_version = hashlib.sha256(json.dumps({"criteria": criteria, "scoringStandard": standard["hash"], "referenceCatalog": references}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
     return {"version": VERSION, "rubricVersion": rubric_version, "purpose": "PRACTICE", "adaptiveEnabled": bool(enabled and criteria),
-            "criteria": criteria, "scoringStandard": standard, "evidenceTrace": [], "coverage": {}, "hintUses": 0}
+            "criteria": criteria, "referenceCatalog": references, "scoringStandard": standard, "evidenceTrace": [], "coverage": {}, "hintUses": 0}
 
 
 def fresh_context(template: dict | None) -> dict:
@@ -76,6 +79,7 @@ def fresh_context(template: dict | None) -> dict:
     result = {"version": source.get("version", VERSION), "rubricVersion": source.get("rubricVersion", "legacy"),
             "purpose": "PRACTICE", "adaptiveEnabled": bool(source.get("adaptiveEnabled")),
             "criteria": copy.deepcopy(source.get("criteria", [])),
+            "referenceCatalog": copy.deepcopy(source.get("referenceCatalog", [])),
             "evidenceTrace": [], "coverage": {}, "hintUses": 0}
     if "scoringStandard" in source:
         result["scoringStandard"] = copy.deepcopy(source["scoringStandard"])
