@@ -26,6 +26,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Python 静态检查
+        run: |
+          ruff check --select E9,F63,F7,F82 app scripts tests
+          ruff format --check app/db/question_banks.py tests/test_seed_banks.py
+
       - name: 运行测试
         env:
           ENVIRONMENT: test
@@ -73,6 +78,23 @@ jobs:
 
       - name: 校验冒烟脚本可执行
         run: python3 -m py_compile scripts/smoke_test.py
+
+  demo:
+    name: 演示环境启动与完整文字面试
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: 构建镜像并启动独立演示环境
+        run: docker compose -f docker-compose.demo.yml up --build --wait --wait-timeout 180
+      - name: 经 Nginx 检查题库、训练与报告
+        run: |
+          python3 -m pip install httpx
+          python3 scripts/smoke_test.py --base http://127.0.0.1:18080
+      - if: failure()
+        run: docker compose -f docker-compose.demo.yml logs --tail 80
+      - if: always()
+        run: docker compose -f docker-compose.demo.yml down
 
   e2e:
     name: 浏览器端到端

@@ -19,10 +19,14 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 
 WORKDIR /app
 
-COPY requirements.txt ./
+COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY backend/alembic.ini ./
+COPY backend/app ./app
+COPY backend/migrations ./migrations
+COPY backend/scripts ./scripts
+COPY content/question-banks.json /content/question-banks.json
 
 RUN useradd --create-home --shell /usr/sbin/nologin app \
     && mkdir -p static/recordings static/lessons static/tts .models \

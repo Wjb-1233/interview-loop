@@ -105,6 +105,10 @@ class Smoke:
         items = scenes.json().get("data", []) if scenes.status_code == 200 else []
         self.check("场景列表", scenes.status_code == 200 and len(items) > 0, f"{len(items)} 个")
 
+        preset = self.client.get(f"{api}/scenes/scene-interview-03", headers=auth)
+        questions = preset.json()["data"].get("questionBank") if preset.status_code == 200 else []
+        self.check("后端面试预设题库", bool(questions), f"{len(questions or [])} 道题")
+
         if items:
             created = self.client.post(f"{api}/training-sessions", json={"sceneId": items[0]["id"]}, headers=auth)
             session_id = created.json().get("data", {}).get("id") if created.status_code == 201 else None

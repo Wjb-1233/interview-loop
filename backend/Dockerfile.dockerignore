@@ -1,0 +1,18 @@
+# Build from the repository root. Only send runtime inputs to Docker.
+**
+!backend/
+backend/*
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/app/
+!backend/app/**
+!backend/migrations/
+!backend/migrations/**
+!backend/scripts/
+!backend/scripts/**
+!content/
+content/*
+!content/question-banks.json
+**/__pycache__/
+**/*.pyc
+**/.env*

@@ -1,20 +1,14 @@
+from pathlib import Path
+
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.db.models import Course, Scene, User
-from app.features.scenes.taxonomy import LEGACY_CATEGORIES
-
-
-import json
-from pathlib import Path
-
-from app.features.scenes.taxonomy import normalize_bank
+from app.db.question_banks import load_question_banks
+from app.features.scenes.taxonomy import LEGACY_CATEGORIES, normalize_bank
 
 _BANK_FILE = Path(__file__).resolve().parents[3] / "content" / "question-banks.json"
-QUESTION_BANKS: dict[str, list[dict]] = (
-    json.loads(_BANK_FILE.read_text(encoding="utf-8")) if _BANK_FILE.is_file() else {}
-)
 
 SCENES = [
     {
@@ -485,6 +479,7 @@ COURSES = [
 
 
 async def seed_database(session: AsyncSession, include_demo_users: bool = True) -> None:
+    banks = load_question_banks(_BANK_FILE, SCENES)
     if include_demo_users and not await session.scalar(
         select(User.id).where(User.email == "student@example.com")
     ):
@@ -517,14 +512,14 @@ async def seed_database(session: AsyncSession, include_demo_users: bool = True) 
         scene = await session.get(Scene, item["id"])
         if scene is None:
             payload = dict(item)
-            if payload["id"] in QUESTION_BANKS and not payload.get("question_bank"):
-                payload["question_bank"] = QUESTION_BANKS[payload["id"]]
+            payload["question_bank"] = banks[item["id"]]
             session.add(Scene(**payload))
         else:
             for field, value in item.items():
-                setattr(scene, field, value)
-            if item["id"] in QUESTION_BANKS and not normalize_bank(scene.question_bank):
-                scene.question_bank = QUESTION_BANKS[item["id"]]
+                if field != "question_bank":
+                    setattr(scene, field, value)
+            if not normalize_bank(scene.question_bank):
+                scene.question_bank = banks[item["id"]]
             scene.active = True
     for scene_id in RETIRED_SCENE_IDS:
         old_scene = await session.get(Scene, scene_id)
