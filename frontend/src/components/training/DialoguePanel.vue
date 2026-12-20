@@ -66,6 +66,13 @@ async function loadRewrite(roundNo: number): Promise<void> {
 }
 const draftWarnings = computed(() => findExpressionWarnings(input.value))
 const timeline = useTemplateRef<HTMLDivElement>('timeline')
+
+function jumpToRound(round: number) {
+  const target = timeline.value?.querySelector<HTMLElement>('[data-answer="' + round + '"]')
+  if (!target) return
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
 const composerInput = useTemplateRef<HTMLTextAreaElement>('composerInput')
 const latestReply = computed(() => [...props.messages].reverse().find((message) => message.speaker === 'AI') ?? null)
 
@@ -173,9 +180,20 @@ function submit() {
       </div>
     </header>
 
+    <nav class="round-index" aria-label="回看已提交的回答">
+      <span>回答记录</span>
+      <div>
+        <button v-for="n in maxRounds" :key="n" type="button" :disabled="n > currentRound"
+          :aria-label="n <= currentRound ? '回看第 ' + n + ' 轮回答' : '第 ' + n + ' 轮未作答'"
+          :class="{ next: n === currentRound + 1 && !finished }" @click="jumpToRound(n)">
+          {{ String(n).padStart(2, '0') }}
+        </button>
+      </div>
+    </nav>
     <div ref="timeline" class="timeline" aria-live="polite">
-      <article v-for="(message, index) in messages" :key="message.id" class="message" :class="[message.speaker.toLowerCase(), { flagged: message.flagged, streaming: sending && index === messages.length - 1 && message.speaker === 'AI' }]">
-        <span class="speaker">{{ message.speaker === 'AI' ? '情景角色' : '我的回答' }}</span>
+      <article v-for="(message, index) in messages" :key="message.id" class="message" tabindex="-1"
+        :data-answer="message.speaker === 'USER' ? message.roundNo : undefined" :class="[message.speaker.toLowerCase(), { flagged: message.flagged, streaming: sending && index === messages.length - 1 && message.speaker === 'AI' }]">
+        <span class="speaker">{{ message.speaker === 'AI' ? '面试官' : '我的回答' }}<template v-if="message.speaker === 'USER' && message.roundNo"> · 第 {{ message.roundNo }} 轮</template></span>
         <div class="message-bubble"><MarkdownText v-if="message.content" :text="message.content" /><span v-else>正在组织回应…</span><span v-if="sending && index === messages.length - 1 && message.speaker === 'AI'" class="typing-cursor" aria-hidden="true" /></div>
         <div v-if="message.flags.length" class="message-flags">
           <span v-for="flag in message.flags" :key="flag">{{ flag }}</span>
@@ -384,6 +402,14 @@ function submit() {
 .timer-row b { color: var(--text); font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
 .timer-row .overtime b { color: var(--accent-strong); }
 .remaining { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; }
+.round-index { display:flex; align-items:center; gap:18px; padding:12px 26px; border-bottom:1px solid var(--divider); background:var(--card); font-size:12px; color:var(--text-2); }
+.round-index div { flex:1; display:flex; gap:5px; flex-wrap:wrap }
+.round-index button { flex:1; min-width:28px; max-width:64px; padding:5px; background:var(--accent-soft); color:var(--accent-strong); border:0; border-radius:5px; font:600 12px var(--font-num); cursor:pointer }
+.round-index button:disabled { background:var(--bg-2); color:var(--text-3); cursor:default }
+.round-index .next:disabled { color:var(--accent-strong); box-shadow:inset 0 0 0 1px var(--accent) }
+.round-index button:enabled:hover,.round-index button:focus-visible { background:var(--accent-strong); color:var(--on-solid) }
+.message:focus { outline:2px solid var(--accent); outline-offset:5px; border-radius:var(--radius) }
+@media(max-width:700px) { .round-index { padding:10px 14px; gap:10px } .round-index div {display:grid; grid-template-columns:repeat(6,1fr)} }
 </style>
 <style scoped>
 .dialogue-header { padding: 20px 26px; }
@@ -396,4 +422,12 @@ function submit() {
 .composer { padding: 16px 24px 20px; }
 .composer textarea { min-height: 92px; }
 .composer-actions { font-size: 12.5px; }
+.round-index { display:flex; align-items:center; gap:18px; padding:12px 26px; border-bottom:1px solid var(--divider); background:var(--card); font-size:12px; color:var(--text-2); }
+.round-index div { flex:1; display:flex; gap:5px; flex-wrap:wrap }
+.round-index button { flex:1; min-width:28px; max-width:64px; padding:5px; background:var(--accent-soft); color:var(--accent-strong); border:0; border-radius:5px; font:600 12px var(--font-num); cursor:pointer }
+.round-index button:disabled { background:var(--bg-2); color:var(--text-3); cursor:default }
+.round-index .next:disabled { color:var(--accent-strong); box-shadow:inset 0 0 0 1px var(--accent) }
+.round-index button:enabled:hover,.round-index button:focus-visible { background:var(--accent-strong); color:var(--on-solid) }
+.message:focus { outline:2px solid var(--accent); outline-offset:5px; border-radius:var(--radius) }
+@media(max-width:700px) { .round-index { padding:10px 14px; gap:10px } .round-index div {display:grid; grid-template-columns:repeat(6,1fr)} }
 </style>

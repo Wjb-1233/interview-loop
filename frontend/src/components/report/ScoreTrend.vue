@@ -5,9 +5,10 @@ import type { Scores } from '@/lib/types'
 
 const props = withDefaults(defineProps<{
   points: Array<{ date: string; score: number; dimensions: Scores }>
+  maximum?: number
   compact?: boolean
   label?: string
-}>(), { compact: false, label: '历史训练综合评分趋势' })
+}>(), { maximum: 100, compact: false, label: '历史训练综合评分趋势' })
 
 const host = useTemplateRef<HTMLDivElement>('host')
 const width = shallowRef(420)
@@ -27,10 +28,10 @@ const coords = computed(() => {
   const innerH = Math.max(30, height.value - PAD_TOP - PAD_BOTTOM)
   const step = list.length > 1 ? innerW / (list.length - 1) : 0
   return list.map((point, index) => {
-    const value = Math.max(0, Math.min(100, Number(point.score) || 0))
+    const value = Math.max(0, Math.min(props.maximum, Number(point.score) || 0))
     return {
       x: PAD_LEFT + (list.length > 1 ? step * index : innerW / 2),
-      y: PAD_TOP + innerH - (value / 100) * innerH,
+      y: PAD_TOP + innerH - (value / props.maximum) * innerH,
       value,
       date: point.date,
     }
@@ -46,7 +47,7 @@ const areaPath = computed(() => {
   return `${linePath.value} L${list[list.length - 1].x.toFixed(1)} ${baseline} L${list[0].x.toFixed(1)} ${baseline} Z`
 })
 
-const gridLines = computed(() => [0, 50, 100].map((value) => ({
+const gridLines = computed(() => [0, props.maximum / 2, props.maximum].map((value) => ({
   value,
   y: PAD_TOP + (height.value - PAD_TOP - PAD_BOTTOM) * (1 - value / 100),
 })))

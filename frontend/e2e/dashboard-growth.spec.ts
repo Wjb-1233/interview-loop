@@ -161,3 +161,14 @@ test('训练总结包含复盘和具体练习动作，并跟随筛选切换', as
   await expect(summary).toContainText('暂不判断趋势')
   await expect(summary).not.toContainText('VOICE训练复盘')
 })
+
+test('趋势按维度切换为五分制，保留综合百分制', async ({ page }) => {
+  await mockDashboard(page)
+  await page.goto('/')
+  const tabs = page.getByRole('group', { name: '选择趋势维度' })
+  await tabs.getByRole('button', { name: '贴合问题' }).click()
+  await expect(tabs).toContainText('满分 5 分')
+  await expect(page.getByRole('img', { name: '贴合问题评分趋势' }).locator('circle title').first()).toContainText('2 分')
+  await tabs.getByRole('button', { name: '综合' }).click()
+  await expect(tabs).toContainText('满分 100 分')
+})

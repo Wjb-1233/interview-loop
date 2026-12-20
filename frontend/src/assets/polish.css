@@ -229,3 +229,17 @@ input[type='file']::file-selector-button {
   transition: background .16s var(--ease), border-color .16s var(--ease);
 }
 input[type='file']::file-selector-button:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+/* 面试、复盘与成长共用的读数和交互状态 */
+:is(.training-page,.report-page,.dashboard) :is(.num,dd,.timer,.round-index) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+:is(.training-page,.report-page,.dashboard) :is(button,a,summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+:is(.training-page,.report-page,.dashboard) :is(.message-bubble,blockquote,.replay-a) {
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+}

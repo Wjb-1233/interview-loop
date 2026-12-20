@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -161,6 +161,7 @@ function roundRubric(roundNo: number): { dimension: string; score: number; note:
   }
 }
 
+const evidencePanel = useTemplateRef<InstanceType<typeof ScoreEvidencePanel>>('evidencePanel')
 const labels: Record<keyof Scores, string> = { logic: '内容与逻辑', relevance: '贴合问题', correctness: '信息完整', concision: '表达干净' }
 
 const DIMS: Array<keyof Scores> = ['logic', 'relevance', 'correctness', 'concision']
@@ -314,9 +315,9 @@ onMounted(async () => {
   <div class="page report-page">
     <header class="report-head">
       <div class="head-copy">
-        <p class="eyebrow">训练报告{{ session ? ' · ' + session.sceneTitle : '' }}</p>
-        <h1>这一场，哪里已经做对了？</h1>
-        <p class="lead">评分是起点，不是结论。</p>
+        <p class="eyebrow">面试复盘{{ session ? ' · ' + session.sceneTitle : '' }}</p>
+        <h1>面试训练报告</h1>
+        <p class="lead">点击维度查看评分依据，再回到对应轮次练习。</p>
       </div>
       <div class="report-actions">
 
@@ -357,7 +358,8 @@ onMounted(async () => {
         <ul class="dims">
           <li v-if="scoreNotice" class="dims-note">四维分值为原记录值，仅作参考</li>
           <li v-for="([key, value], index) in orderedScores" :key="key" :class="{ weakest: value === weakestScore }">
-            <span class="name">{{ labels[key] }}</span>
+            <button class="name dimension-link" type="button" :aria-label="'查看' + labels[key] + '的原话依据'"
+              @click="evidencePanel?.showDimension(key)">{{ labels[key] }} ↘</button>
             <span class="bar"><b :style="{ '--w': `${value * 20}%`, animationDelay: `${index * 85}ms` }" /></span>
             <span class="val num">
               {{ value.toFixed(1) }}
@@ -366,6 +368,12 @@ onMounted(async () => {
           </li>
         </ul>
       </section>
+
+      <div v-if="evaluation.stability && evaluation.stability.samples >= 2" class="sample-line">
+        <span>{{ evaluation.stability.samples }} 次有效评分</span>
+        <span>最大分差 {{ evaluation.stability.maxSpread }} / 5</span>
+        <span>{{ evaluation.eligibleForGrowth ? '已计入成长统计' : '本次仅供参考' }}</span>
+      </div>
 
       <section v-if="weeklyActions.length" class="actions-card panel">
         <header><h2>下一步怎么练</h2><span>按顺序做，别一次改所有问题</span></header>
@@ -386,7 +394,7 @@ onMounted(async () => {
         <p class="summary-text">{{ evaluation.summary }}</p>
       </section>
 
-      <ScoreEvidencePanel :evaluation="evaluation" />
+      <ScoreEvidencePanel ref="evidencePanel" :evaluation="evaluation" />
       <InterviewEvidencePanel v-if="evaluation.assessment" :assessment="evaluation.assessment" />
       <section v-if="evaluation.technicalChecks?.length" class="panel">
         <h2>专业内容核查</h2>
@@ -410,7 +418,7 @@ onMounted(async () => {
           <span>{{ rounds.length }} 轮 · 有批注的轮次已标记</span>
         </header>
         <ol class="replay-list">
-          <li v-for="round in rounds" :key="round.roundNo" class="replay-item" :class="{ flagged: round.annotated || round.flags.length }">
+          <li v-for="round in rounds" :key="round.roundNo" class="replay-item" :id="'answer-' + round.roundNo" tabindex="-1" :class="{ flagged: round.annotated || round.flags.length }">
             <span class="replay-no num">第 {{ round.roundNo }} 轮</span>
             <div class="replay-body">
               <p class="replay-q">{{ round.question }}</p>
@@ -847,6 +855,11 @@ onMounted(async () => {
 .attempt-item header strong { margin-left: auto; color: var(--text); font-size: 12.5px; }
 .attempt-item p { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; line-height: 1.75; }
 .attempt-item .attempt-missing { color: var(--text-3); font-size: 11px; }
+.dims .dimension-link { padding:5px 0; border:0; background:transparent; font:600 13px var(--font-ui); color:var(--accent-strong); text-align:left; cursor:pointer }
+.dims .dimension-link:hover { text-decoration:underline; text-underline-offset:4px }
+.replay-item:target { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:5px; scroll-margin-top:35px }
+.sample-line { display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-2); margin:16px 0 }
+.sample-line span+span { border-left:1px solid var(--border-bright); padding-left:16px }
 </style>
 <style scoped>
 .report-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
@@ -897,4 +910,9 @@ onMounted(async () => {
   .more-panel > .speech, .more-panel > .compare { padding: 24px 20px; }
 }
 .suggestions { margin-top: 40px; }
+.dims .dimension-link { padding:5px 0; border:0; background:transparent; font:600 13px var(--font-ui); color:var(--accent-strong); text-align:left; cursor:pointer }
+.dims .dimension-link:hover { text-decoration:underline; text-underline-offset:4px }
+.replay-item:target { background:var(--accent-soft); outline:2px solid var(--accent); outline-offset:5px; scroll-margin-top:35px }
+.sample-line { display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-2); margin:16px 0 }
+.sample-line span+span { border-left:1px solid var(--border-bright); padding-left:16px }
 </style>
