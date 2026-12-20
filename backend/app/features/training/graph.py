@@ -1,4 +1,6 @@
-from typing_extensions import TypedDict
+from typing import Literal
+
+from typing_extensions import NotRequired, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from app.features.training.language import affirmative_occurrences
@@ -25,6 +27,10 @@ class ConversationState(TypedDict):
     depth: str
     language: str
     nervous: bool
+    adaptive: bool
+    pending_count: int
+    previous_required: bool
+    strategy: NotRequired[Literal["close", "required", "probe", "model"]]
     planned_question: str
     prompt: str
 
@@ -172,16 +178,39 @@ def prompt_node(state: ConversationState) -> dict:
 {plan_note}
 除最后一轮外，你要像真实沟通现场一样自然追问，不要提前给用户答案或标准答案。
 保持角色，不讲授理论，不替用户回答。回复控制在 80 字以内。"""
-    return {"prompt": prompt}
+    return {"prompt": prompt, "strategy": "model"}
+
+
+def route_turn(state: ConversationState) -> Literal["close", "evidence", "prompt"]:
+    if state["should_finish"]:
+        return "close"
+    return "evidence" if state.get("adaptive") else "prompt"
+
+
+def evidence_node(state: ConversationState) -> dict:
+    """Reserve one remaining answer per required question before allowing a probe."""
+    remaining = state["max_rounds"] - state["round_no"]
+    pending = state["pending_count"]
+    if pending and (not state["previous_required"] or remaining <= pending):
+        return {"strategy": "required"}
+    return {"strategy": "probe"}
+
+
+def close_node(state: ConversationState) -> dict:
+    return {"strategy": "close", "planned_question": ""}
 
 
 builder = StateGraph(ConversationState)
 builder.add_node("safety", safety_node)
 builder.add_node("advance", stage_node)
 builder.add_node("prompt", prompt_node)
+builder.add_node("close", close_node)
+builder.add_node("evidence", evidence_node)
 builder.add_edge(START, "safety")
 builder.add_edge("safety", "advance")
-builder.add_edge("advance", "prompt")
+builder.add_conditional_edges("advance", route_turn)
+builder.add_edge("close", END)
+builder.add_edge("evidence", END)
 builder.add_edge("prompt", END)
 conversation_graph = builder.compile()
 

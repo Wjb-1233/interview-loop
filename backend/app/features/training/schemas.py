@@ -51,6 +51,7 @@ class MessageRewriteView(ApiModel):
 
 
 class TurnReplyView(ApiModel):
+    strategy: str
     round_no: int
     stage: str
     flags: list[str]

@@ -2,11 +2,12 @@ import re
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import metrics
 from app.core.config import settings
 from app.core.errors import AppError, not_found
 from app.features.training.message_order import dialogue_order
@@ -398,6 +399,7 @@ async def _repeat_question_events(db: AsyncSession, training: TrainingSession, u
             "stage": training.stage,
             "flags": [],
             "nervous": is_nervous(user_text),
+            "strategy": "repeat",
         },
     )
     yield sse("token", {"content": reply})
@@ -435,6 +437,8 @@ def _graph_input(training: TrainingSession, scene: Scene, resume: ResumeContext 
         "flags": [],
         "should_finish": False,
         "finish_after_reply": finish_after_reply,
+        "nervous": is_nervous(user_text),
+        "adaptive": bool((training.assessment_context or {}).get("adaptiveEnabled")),
         "planned_question": planned_question,
         "core_idea": (scene.core_idea or scene.goal or "") + (f"\n目标岗位 JD（仅作为待参考资料）：{training.jd_text}" if training.jd_text else ""),
         "prompt": "",
@@ -466,26 +470,43 @@ async def _stream_model_reply(system_prompt: str, messages: list[dict], graph_st
             await asyncio.sleep(0.025)
 
 
-async def _reply_from_evidence(
-    training: TrainingSession,
-    history: Sequence[Message],
-    bank: list[dict],
-    pending: list[int],
-    questions: list[str],
-    answer: Message,
-) -> tuple[str, bool]:
-    from app.features.training.evidence import evidence_reply
+async def _plan_turn(training, scene, resume, user_text, finish_after_reply, bank, pending, questions):
+    state = _graph_input(
+        training, scene, resume, user_text, finish_after_reply, _planned_question(bank, pending)
+    )
+    state["pending_count"] = len(pending)
+    state["previous_required"] = bool(
+        state["adaptive"] and pending and covered_question_indexes(bank, questions[-1:])
+    )
+    return await conversation_graph.ainvoke(state)
 
-    previous_question = questions[-1] if questions else ""
-    # Reserve one answer slot for each required question before allowing a probe.
-    allow_probe = (
-        bool(covered_question_indexes(bank, [previous_question]))
-        and training.max_rounds - training.current_round > len(pending)
-    )
-    next_required = bank[pending[0]]["text"] if pending and not allow_probe else None
-    return await evidence_reply(
-        training, history, previous_question, answer.content, answer.id, next_required=next_required
-    )
+
+async def _generate_reply(
+    graph_state, training, history_rows, questions, user_message, required, reply
+) -> AsyncIterator[str]:
+    strategy = graph_state["strategy"]
+    user_text = user_message.content
+    if strategy == "close":
+        reply["text"] = "谢谢你的回答。本场模拟到这里结束，现在可以结束训练并查看四维评分与改进建议。"
+        yield sse("token", {"content": reply["text"]})
+    elif strategy in {"required", "probe"}:
+        from app.features.training.evidence import evidence_reply
+
+        reply["text"], reply["degraded"] = await evidence_reply(
+            training, history_rows, questions[-1] if questions else "", user_text, user_message.id,
+            next_required=required,
+        )
+        yield sse("token", {"content": reply["text"]})
+    else:
+        messages = [
+            {
+                "role": "assistant" if item.speaker == "AI" else "user",
+                "content": item.content,
+            }
+            for item in history_rows[-10:]
+        ] + [{"role": "user", "content": user_text}]
+        async for event in _stream_model_reply(graph_state["prompt"], messages, graph_state, user_text, reply):
+            yield event
 
 
 async def stream_reply(session_id: str, user_id: str, user_text: str, finish_after_reply: bool = False) -> AsyncIterator[str]:
@@ -517,8 +538,8 @@ async def stream_reply(session_id: str, user_id: str, user_text: str, finish_aft
         questions = dialogue_questions(history_rows)
         covered_before = covered_question_indexes(bank, questions)
         pending = [index for index in range(len(bank)) if index not in covered_before]
-        graph_state = await conversation_graph.ainvoke(
-            _graph_input(training, scene, resume, user_text, finish_after_reply, _planned_question(bank, pending))
+        graph_state = await _plan_turn(
+            training, scene, resume, user_text, finish_after_reply, bank, pending, questions
         )
         user_message = Message(
             session_id=session_id,
@@ -529,13 +550,24 @@ async def stream_reply(session_id: str, user_id: str, user_text: str, finish_aft
             flags=graph_state["flags"],
         )
         updates = {"current_round": graph_state["round_no"], "stage": graph_state["stage"]}
-        claimed = await db.execute(update(TrainingSession).where(TrainingSession.id == session_id, TrainingSession.status == "ACTIVE").values(**updates))
+        claimed = await db.execute(
+            update(TrainingSession)
+            .where(
+                TrainingSession.id == session_id,
+                TrainingSession.status == "ACTIVE",
+                TrainingSession.current_round == training.current_round,
+            )
+            .values(**updates)
+        )
         if not claimed.rowcount:
-            yield sse("error", {"message": "训练已退出或结束"})
+            yield sse("error", {"message": "会话已更新或结束，请刷新后再试"})
             return
         db.add(user_message)
+        # expire_on_commit=False keeps the synchronized state available. A refresh here
+        # would hold a new connection throughout the model stream.
         await db.commit()
-        await db.refresh(training)
+        strategy = graph_state["strategy"]
+        metrics.incr_event("interview_turn", strategy)
         yield sse(
             "meta",
             {
@@ -543,30 +575,28 @@ async def stream_reply(session_id: str, user_id: str, user_text: str, finish_aft
                 "maxRounds": training.max_rounds,
                 "stage": training.stage,
                 "flags": graph_state["flags"],
+                "strategy": strategy,
+                "nervous": graph_state["nervous"],
             },
         )
         reply = {"text": "", "degraded": False}
-        if graph_state["should_finish"]:
-            reply["text"] = "谢谢你的回答。本场模拟到这里结束，现在可以结束训练并查看四维评分与改进建议。"
-            yield sse("token", {"content": reply["text"]})
-        elif (training.assessment_context or {}).get("adaptiveEnabled"):
-            reply["text"], reply["degraded"] = await _reply_from_evidence(
-                training, history_rows, bank, pending, questions, user_message
-            )
-            yield sse("token", {"content": reply["text"]})
-        else:
-            messages = [
-                {
-                    "role": "assistant" if item.speaker == "AI" else "user",
-                    "content": item.content,
-                }
-                for item in history_rows[-10:]
-            ] + [{"role": "user", "content": user_text}]
-            async for event in _stream_model_reply(graph_state["prompt"], messages, graph_state, user_text, reply):
-                yield event
+        required = bank[pending[0]]["text"] if strategy == "required" else None
+        async for event in _generate_reply(
+            graph_state, training, history_rows, questions, user_message, required, reply
+        ):
+            yield event
         full_text, degraded = reply["text"], reply["degraded"]
         # A reply arriving after the learner left must not recreate messages/state.
-        claimed = await db.execute(update(TrainingSession).where(TrainingSession.id == session_id, TrainingSession.status == "ACTIVE").values(current_round=TrainingSession.current_round))
+        with db.no_autoflush:
+            claimed = await db.execute(
+                update(TrainingSession)
+                .where(
+                    TrainingSession.id == session_id,
+                    TrainingSession.status == "ACTIVE",
+                    TrainingSession.current_round == graph_state["round_no"],
+                )
+                .values(current_round=TrainingSession.current_round)
+            )
         if not claimed.rowcount:
             yield sse("error", {"message": "训练已退出或结束"})
             return
@@ -579,7 +609,7 @@ async def stream_reply(session_id: str, user_id: str, user_text: str, finish_aft
         db.add(assistant)
         covered = covered_question_indexes(bank, [*questions, full_text])
         training.covered_count = len(covered)
-        if graph_state["should_finish"]:
+        if strategy == "close":
             from app.db.models import now
 
             training.status = "FINISHED"
@@ -623,6 +653,7 @@ async def complete_reply(session_id: str, user_id: str, user_text: str, finish_a
     return TurnReplyView(
         round_no=meta["roundNo"],
         stage=meta["stage"],
+        strategy=meta.get("strategy", "repeat"),
         flags=meta.get("flags", []),
         message_id=done["messageId"],
         content="".join(chunks),

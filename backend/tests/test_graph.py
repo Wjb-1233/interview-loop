@@ -120,3 +120,20 @@ def test_foundation_scene_keeps_ability_practice_after_category_merge() -> None:
     prompt = prompt_node(state)["prompt"]
     assert "基础能力场景对练" in prompt
     assert "不要切换成面试官或讲授课程" in prompt
+
+
+def test_adaptive_routes_reserve_required_questions_and_stop_on_time():
+    from app.features.training.graph import conversation_graph
+
+    state = {
+        "round_no": 2, "max_rounds": 6, "user_text": "先确认项目约束。",
+        "adaptive": True, "pending_count": 2, "previous_required": True,
+        "planned_question": "下一题", "finish_after_reply": False,
+    }
+    # Three slots remain, so one can be spent on a follow-up.
+    assert conversation_graph.invoke(state)["strategy"] == "probe"
+    assert conversation_graph.invoke({**state, "round_no": 3})["strategy"] == "required"
+    assert conversation_graph.invoke({**state, "previous_required": False})["strategy"] == "required"
+    closed = conversation_graph.invoke({**state, "round_no": 5})
+    assert closed["strategy"] == "close" and not closed["planned_question"]
+    assert conversation_graph.invoke({**state, "finish_after_reply": True})["strategy"] == "close"
