@@ -26,20 +26,28 @@ def verified_rows(rows, messages, training):
     )]
 
 
-def quality(evaluation, training, evidence):
-    missing = [key for key in DIMENSIONS if key not in {row.dimension for row in evidence}]
+def _quality_status(evaluation, training, missing):
     if (training.delivery or {}).get("rescoreRequired"):
         status = "PENDING_RESCORE"
     elif evaluation.review_required:
         status = "REVIEW_REQUIRED"
     elif evaluation.degraded:
         status = "RULE_BASED"
+    elif (evaluation.stability or {}).get("reliable") is False:
+        status = "UNSTABLE"
     elif training.current_round < MIN_GROWTH_ROUNDS:
         status = "LIMITED_SAMPLE"
     elif missing:
         status = "INSUFFICIENT_EVIDENCE"
     else:
         status = "VERIFIED"
+    return status
+
+
+def quality(evaluation, training, evidence):
+    present = {row.dimension for row in evidence}
+    missing = [key for key in DIMENSIONS if key not in present]
+    status = _quality_status(evaluation, training, missing)
     eligible = status == "VERIFIED" and training.status == "FINISHED" and training.language == "zh" and (training.assessment_context or {}).get("purpose") != "TRANSFER"
     return {"quality_status": status, "missing_evidence_dimensions": missing, "eligible_for_growth": eligible, "answered_rounds": training.current_round}
 
@@ -48,6 +56,7 @@ def formal_filters():
     """SQL equivalent of quality(), including exact, case-sensitive quote matching."""
     filters = [Evaluation.degraded.is_(False), TrainingSession.status == "FINISHED",
                Evaluation.review_required.is_(False),
+               Evaluation.stability["reliable"].as_boolean().is_not(False),
                func.coalesce(TrainingSession.assessment_context["purpose"].as_string(), "PRACTICE") != "TRANSFER",
                TrainingSession.current_round >= MIN_GROWTH_ROUNDS,
                TrainingSession.language == "zh",

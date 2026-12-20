@@ -58,7 +58,7 @@ test('报告的知识题不套用 STAR，经历题保留结构提示及同题成
   expect(errors).toEqual([])
 })
 
-for (const status of ['PENDING_RESCORE', 'INSUFFICIENT_EVIDENCE'] as const) {
+for (const status of ['PENDING_RESCORE', 'INSUFFICIENT_EVIDENCE', 'UNSTABLE'] as const) {
   test(`报告明确展示 ${status}，补评后展示历史版本`, async ({ page }) => {
     let repaired = false
     let rescoreCalls = 0
@@ -79,13 +79,14 @@ for (const status of ['PENDING_RESCORE', 'INSUFFICIENT_EVIDENCE'] as const) {
           }
           repaired = true
         }
-        data = { id: 'eval', sessionId: 'quality-demo', scores, overallScore: repaired ? 80 : 60, summary: '评分总评', suggestions: [], styleTags: [], evidence: [], degraded: false, qualityStatus: repaired ? 'VERIFIED' : status, eligibleForGrowth: repaired, missingEvidenceDimensions: repaired ? [] : ['relevance', 'correctness'], revision: repaired ? 2 : 1, revisionHistory: repaired ? [old] : [], createdAt: old.createdAt }
+        data = { id: 'eval', sessionId: 'quality-demo', scores, overallScore: repaired ? 80 : 60, summary: '评分总评', suggestions: [], styleTags: [], evidence: [], degraded: false, qualityStatus: repaired ? 'VERIFIED' : status,
+          stability: !repaired && status === 'UNSTABLE' ? { samples: 3, maxSpread: 2, spreads: { logic: 2, relevance: 1 } } : null, eligibleForGrowth: repaired, missingEvidenceDimensions: repaired ? [] : ['relevance', 'correctness'], revision: repaired ? 2 : 1, revisionHistory: repaired ? [old] : [], createdAt: old.createdAt }
       } else if (path.endsWith('/training-sessions/quality-demo')) data = { id: 'quality-demo', sceneId: 'scene', sceneTitle: '评分校验', channel: 'VOICE', status: 'FINISHED', currentRound: 2, messages: [], delivery: { rescoreRequired: !repaired && status === 'PENDING_RESCORE' }, startedAt: old.createdAt }
       await route.fulfill({ json: { data, meta: {} } })
     })
     await page.goto('/report/quality-demo')
     const notice = page.locator('.quality-notice')
-    await expect(notice).toContainText(status === 'PENDING_RESCORE' ? '转写已修改' : '贴合问题、信息完整')
+    await expect(notice).toContainText(status === 'PENDING_RESCORE' ? '转写已修改' : status === 'UNSTABLE' ? '内容与逻辑的最大分差为 2 分' : '贴合问题、信息完整')
     await expect(notice).toContainText('参考')
     await notice.getByRole('button').click()
     if (status === 'PENDING_RESCORE') {

@@ -88,3 +88,34 @@ def test_risk_flags_are_stored_and_returned(client, monkeypatch):
     monkeypatch.setattr(llm_gateway, 'complete_json', model_response)
     assert client.post(f'/api/v1/training-sessions/{plain}/finish?create_plan=false', headers=headers).json()['data']['riskFlags'] == []
     assert stored(plain, 'risk_flags') == []
+
+
+def test_spread_blocks_growth_until_stable_rescore(client, monkeypatch):
+    headers = register(client)
+    session_id = create(client, headers)
+    for _ in range(2):
+        answer(client, headers, session_id, "我负责订单接口，通过日志验证结果并检查一致性边界。")
+
+    scores = iter([2, 3, 4])
+
+    async def inconsistent(system, prompt, **kwargs):
+        result = await model_response(system, prompt, **kwargs)
+        result["scores"]["logic"] = next(scores)
+        return result
+
+    monkeypatch.setattr(llm_gateway, "complete_json", inconsistent)
+    response = client.post(
+        f"/api/v1/training-sessions/{session_id}/finish?create_plan=false", headers=headers
+    )
+    report = response.json()["data"]
+    assert report["qualityStatus"] == "UNSTABLE"
+    assert report["stability"]["stdDev"]["logic"] == 0.816
+    assert report["stability"]["maxSpread"] == 2
+    assert not report["eligibleForGrowth"]
+    assert client.get("/api/v1/dashboard", headers=headers).json()["data"]["formalEvaluationCount"] == 0
+
+    monkeypatch.setattr(llm_gateway, "complete_json", model_response)
+    updated = client.post(f"/api/v1/evaluations/{session_id}?force=true", headers=headers).json()["data"]
+    assert updated["eligibleForGrowth"]
+    assert updated["revisionHistory"][0]["qualityStatus"] == "UNSTABLE"
+    assert client.get("/api/v1/dashboard", headers=headers).json()["data"]["formalEvaluationCount"] == 1

@@ -174,7 +174,7 @@ export interface MessageRewrite {
 
 export interface Evaluation {
   assessment?: import('./contracts/interviewAssessment').InterviewAssessment | null
-  qualityStatus?: 'VERIFIED' | 'PENDING_RESCORE' | 'INSUFFICIENT_EVIDENCE' | 'RULE_BASED' | 'LIMITED_SAMPLE' | 'REVIEW_REQUIRED'
+  qualityStatus?: 'VERIFIED' | 'PENDING_RESCORE' | 'INSUFFICIENT_EVIDENCE' | 'RULE_BASED' | 'LIMITED_SAMPLE' | 'UNSTABLE' | 'REVIEW_REQUIRED'
   answeredRounds?: number
   missingEvidenceDimensions?: Array<keyof Scores>
   eligibleForGrowth?: boolean
@@ -194,7 +194,14 @@ export interface Evaluation {
   degraded: boolean
   reference?: string | null
   upgrades?: Array<{ original: string; problem: string; improved: string; type: string }>
-  stability?: { samples: number; maxSpread: number; reliable: boolean } | null
+  stability?: {
+    samples: number
+    failures?: number
+    maxSpread: number
+    reliable: boolean
+    spreads?: Record<string, number>
+    stdDev?: Record<string, number>
+  } | null
   evidence: ScoreEvidence[]
   planId: string | null
   technicalChecks?: Array<{ roundNo: number; quote: string; verdict: string; reason: string }>

@@ -53,7 +53,7 @@ async def _cached_or_rescorable(
     training_row = await session.get(TrainingSession, session_id)
     needs_rescore = bool((training_row.delivery or {}).get("rescoreRequired")) if training_row else False
     current = await to_view(session, existing)
-    if force and (existing.degraded or needs_rescore or current.quality_status in {"INSUFFICIENT_EVIDENCE", "REVIEW_REQUIRED"}):
+    if force and (existing.degraded or needs_rescore or current.quality_status in {"INSUFFICIENT_EVIDENCE", "REVIEW_REQUIRED", "UNSTABLE"}):
         return existing, None
     return existing, current
 
@@ -105,12 +105,13 @@ async def _sample_payloads(user_id: str, system_prompt: str, user_prompt: str) -
 def _stability_report(payloads: list[EvaluationPayload], failures: int) -> dict | None:
     if len(payloads) < 2:
         return None
-    spreads = {
-        key: max(getattr(item.scores, key) for item in payloads)
-        - min(getattr(item.scores, key) for item in payloads)
+    samples = {
+        key: [getattr(item.scores, key) for item in payloads]
         for key in payloads[0].scores.model_dump()
     }
+    spreads = {key: max(values) - min(values) for key, values in samples.items()}
     return {
+        "stdDev": {key: round(statistics.pstdev(values), 3) for key, values in samples.items()},
         "samples": len(payloads),
         "failures": failures,
         "maxSpread": max(spreads.values()),
@@ -321,7 +322,9 @@ async def evaluate_session(
         )
         await _enqueue_course_video(session, plan_id)
     await session.commit()
-    return await to_view(session, evaluation)
+    report = await to_view(session, evaluation)
+    metrics.incr_event("evaluation_quality", report.quality_status.value)
+    return report
 
 
 async def get_evaluation(

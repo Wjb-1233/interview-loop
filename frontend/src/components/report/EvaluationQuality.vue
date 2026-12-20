@@ -9,6 +9,10 @@ const pending = computed(() => props.pending || props.evaluation.qualityStatus =
 const insufficient = computed(() => props.evaluation.qualityStatus === 'INSUFFICIENT_EVIDENCE')
 const limited = computed(() => props.evaluation.qualityStatus === 'LIMITED_SAMPLE')
 const review = computed(() => props.evaluation.qualityStatus === 'REVIEW_REQUIRED')
+const unstable = computed(() => props.evaluation.qualityStatus === 'UNSTABLE')
+const divergent = computed(() => Object.entries(labels)
+  .filter(([key]) => (props.evaluation.stability?.spreads?.[key] ?? 0) > 1)
+  .map(([, label]) => label).join('、'))
 const missing = computed(() => (props.evaluation.missingEvidenceDimensions ?? []).map(key => labels[key]).join('、'))
 </script>
 
@@ -17,6 +21,13 @@ const missing = computed(() => (props.evaluation.missingEvidenceDimensions ?? []
     <strong>{{ pending ? '转写已修改，等待重新评分' : review ? '评分与专业核查需要复核' : limited ? '本次作答较少，按已有回答总结' : '评分依据不完整' }}</strong>
     <p>{{ pending ? '当前分数对应修改前的回答，仅供参考；重新评分成功后会重新校验，符合条件才计入成长统计。' : review ? '专业核查与最高档评价存在待确认差异，当前分数仅供参考，暂不计入成长统计。可重新核对评分与原话依据。' : limited ? `本次已作答 ${evaluation.answeredRounds ?? 1} 轮，总结仅针对这些回答。样本有限，分数仅供参考，暂不计入成长比较。` : `缺少可核验的原话证据：${missing}。当前分数仅供参考，暂不计入成长统计及前后成绩比较。` }}</p>
     <button v-if="pending || insufficient || review" type="button" class="button secondary" :disabled="rescoring" @click="$emit('rescore')">{{ rescoring ? '重新评分中…' : pending ? '按修正后的回答重新评分' : review ? '重新核对评分' : '补充评分依据' }}</button>
+  </section>
+  <section v-if="unstable && evaluation.stability" class="quality-notice panel" role="status">
+    <strong>多次评分差异较大，建议重新评分</strong>
+    <p>同一份回答经过 {{ evaluation.stability.samples }} 次有效评分，{{ divergent || '部分维度' }}的最大分差为 {{ evaluation.stability.maxSpread }} 分（满分 5 分）。本次分数仅供参考，不计入成长统计。</p>
+    <button type="button" class="button secondary" :disabled="rescoring" @click="$emit('rescore')">
+      {{ rescoring ? '重新评分中…' : '重新评分' }}
+    </button>
   </section>
   <details v-if="evaluation.revisionHistory?.length" class="revisions panel">
     <summary>历史评分版本（{{ evaluation.revisionHistory.length }}） · 当前第 {{ evaluation.revision }} 版</summary>
